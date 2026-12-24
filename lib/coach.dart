@@ -1303,7 +1303,7 @@ class _CoachState extends State<Coach> {
     );
     if (widget.controls != null) return content;
     return Directionality(
-      textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: Directionality.of(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(

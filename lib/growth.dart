@@ -51,8 +51,7 @@ class GrowthLog {
 }
 
 extension _GrowthEntry on _DailyState {
-  String get growthTitle =>
-      t('Spiritual growth', 'ആത്മീയ വളർച്ച', 'النمو الروحي');
+  String get growthTitle => strings.spiritualGrowth;
   Widget growthLink() {
     final p = prefs;
     if (p == null) return const SizedBox.shrink();
@@ -424,7 +423,7 @@ class _GrowthState extends State<_Growth> {
     return showDialog<String>(
       context: context,
       builder: (c) => Directionality(
-        textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: Directionality.of(context),
         child: AlertDialog(
           scrollable: true,
           title: Text(heading),

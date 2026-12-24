@@ -205,7 +205,7 @@ class _ReaderState extends State<Reader> {
   Widget build(BuildContext context) {
     final s = widget.chapter;
     return Directionality(
-      textDirection: widget.lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: Directionality.of(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(

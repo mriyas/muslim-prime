@@ -20,14 +20,11 @@ bool ramadanMode(int mode, DateTime date, int adjustment) =>
 extension _SeasonLink on _DailyState {
   bool get ramadanActive =>
       ramadanMode(prefs?.getInt('ramadan.mode') ?? 0, now, adjustment);
-  String get seasonTitle =>
-      t('Fasting & giving', 'നോമ്പും ദാനവും', 'الصيام والعطاء');
+  String get seasonTitle => strings.fastingGiving;
   Widget seasonLink() {
     final active = ramadanActive;
     final times = active ? fastTimes(schedule, now) : null;
-    final label = active
-        ? t('Ramadan mode', 'റമദാൻ മോഡ്', 'وضع رمضان')
-        : seasonTitle;
+    final label = active ? strings.ramadanMode : seasonTitle;
     final detail = times == null
         ? t(
             'Ramadan · Zakat · Charity',
@@ -497,14 +494,11 @@ class _SeasonState extends State<_Season> {
         ),
       ]),
       card([
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                t('Fast log', 'നോമ്പ് രേഖ', 'سجل الصوم'),
-                style: titleStyle,
-              ),
-            ),
+            Text(t('Fast log', 'നോമ്പ് രേഖ', 'سجل الصوم'), style: titleStyle),
             TextButton.icon(
               onPressed: () async {
                 final d = await pick(day);

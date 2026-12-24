@@ -41,7 +41,7 @@ extension _Devotions on _DailyState {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    t('Verse of the day', 'ഇന്നത്തെ ആയത്ത്', 'آية اليوم'),
+                    strings.verseOfDay,
                     style: const TextStyle(
                       color: pine,
                       fontWeight: FontWeight.bold,

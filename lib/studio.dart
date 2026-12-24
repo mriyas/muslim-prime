@@ -159,7 +159,7 @@ class _PassageDeskState extends State<_PassageDesk> {
       final lang = host.lang;
       final available = host.modelPath != null && host.enabled;
       return Directionality(
-        textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+        textDirection: Directionality.of(context),
         child: Scaffold(
           appBar: AppBar(
             title: Text(source.label, style: titleStyle),

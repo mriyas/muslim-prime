@@ -97,7 +97,7 @@ class _BookArt extends CustomPainter {
 }
 
 extension _LearningEntry on _DailyState {
-  String get academy => t('Learn', 'പഠനം', 'تعلّم');
+  String get academy => strings.learn;
   Widget learningLink() => panel(
     PatternBanner(
       child: Padding(

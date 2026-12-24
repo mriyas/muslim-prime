@@ -2,6 +2,19 @@
 
 Flutter daily companion, study reader, offline search and voice app for Android ARM64. Other platforms have not been verified. Voice input uses a Pixel-compatible ARM64 native library. The UI offers English, Malayalam and Arabic including right-to-left layout. No account or inference service is required.
 
+## Localization
+
+Today and Ask AI share a language picker. Urdu, Tamil, Hindi, Telugu and Indonesian are partial previews. They translate the main navigation, selected home and prayer controls, and some search labels. Other features, including study translations, AI, voice and prayer alerts, use the English content setting in these previews. Original Arabic passages remain available. Have native speakers review preview wording before release.
+
+### Adding a language
+
+1. Copy `lib/l10n/app_en.arb` to `lib/l10n/app_<code>.arb`, set `@@locale` to the language code and translate the values. Omit unfinished entries to inherit English. Keep keys and ICU placeholders stable.
+2. Add the code and native label to `AppLanguage` in `lib/app_language.dart`. Flutter generates the supported locales and supplies text direction, dates and system labels for supported languages. Both menus use the same registry.
+3. Run `flutter pub get` and `flutter gen-l10n`. Review `.dart_tool/untranslated.json`, then run `flutter analyze` and `flutter test`. Generated Dart files are ignored.
+4. For new interface text, add a named message in the English ARB and use the generated getter via `AppLocalizations.of(context)!` or the existing `strings` getter. Migrate older inline translations as their screens change. Use ICU placeholders and plurals for dynamic messages.
+
+The saved preference `app.locale` uses a language code. Older `lang` values 0, 1 and 2 migrate to English, Malayalam and Arabic. Keep those content slots stable. Leave the optional content argument unset for a preview. Enabling a new study language separately requires verified source texts, search and voice support, prompt validation and migration of the remaining three-language lists. Never pass a picker index to study data.
+
 ## Illustrated worship guides
 
 Open **Learn → Namaz & purification** for the five daily obligatory prayers, adult Janazah, Wudu, Ghusl and Tayammum. Use the numbered list to jump to a step. Al-Fatihah and Al-Ikhlas link to the existing reader and recitation practice. The guide text and illustrations are bundled. Recitation practice has separate download requirements.

@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_language.dart';
 import 'arabic_font.dart';
 import 'assistant.dart';
 import 'corpus.dart';
 import 'daily.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'languages.dart';
 import 'launch_splash.dart';
 import 'mentions.dart';
@@ -27,21 +29,35 @@ const pine = Color(0xff104e43),
     paper = Color(0xfff6f6f0),
     ink = Color(0xff173c33);
 
-class Prime extends StatelessWidget {
+class Prime extends StatefulWidget {
   final bool download;
   final bool showSplash;
 
   const Prime({super.key, this.download = true, this.showSplash = false});
 
   @override
+  State<Prime> createState() => _PrimeState();
+}
+
+class _PrimeState extends State<Prime> {
+  AppLanguage language = AppLanguage.english;
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
+    locale: language.locale,
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     debugShowCheckedModeBanner: false,
     builder: (_, child) => ArabicFontScope(
-      child: showSplash ? LaunchSplash(child: child!) : child!,
+      child: widget.showSplash ? LaunchSplash(child: child!) : child!,
     ),
     title: 'Muslim Prime',
     theme: _buildTheme(),
-    home: Home(download: download),
+    home: Home(
+      download: widget.download,
+      language: language,
+      onLanguage: (value) => setState(() => language = value),
+    ),
   );
 
   ThemeData _buildTheme() => ThemeData(
@@ -95,7 +111,14 @@ class Prime extends StatelessWidget {
 class Home extends StatefulWidget {
   final bool download;
 
-  const Home({super.key, required this.download});
+  final AppLanguage language;
+  final ValueChanged<AppLanguage>? onLanguage;
+  const Home({
+    super.key,
+    required this.download,
+    this.language = AppLanguage.english,
+    this.onLanguage,
+  });
 
   @override
   State<Home> createState() => _HomeState();
@@ -132,7 +155,9 @@ class _HomeState extends State<Home> {
 
   final input = TextEditingController();
   final scroll = ScrollController();
-  int lang = 0, filter = 0;
+  int get lang => widget.language.contentIndex;
+  AppLocalizations get strings => widget.language.strings;
+  int filter = 0;
   double progress = 0;
   bool failed = false, busy = false, submitted = false;
   String? pendingQuestion;
@@ -251,9 +276,7 @@ class _HomeState extends State<Home> {
       update(() => corpus = c);
     } catch (e) {
       if (mounted) {
-        message(
-          t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
-        );
+        message(strings.libraryUnavailable);
       }
     }
   }
@@ -780,6 +803,7 @@ class _HomeState extends State<Home> {
       voicePath: () => busy ? null : speechPath,
       ask: focusPassage,
       lang: lang,
+      language: widget.language,
       corpus: corpus,
       study: study(ready, rows),
       speak: speak,
@@ -791,8 +815,8 @@ class _HomeState extends State<Home> {
     );
   }
 
-  void changeLanguage(int i) => update(() {
-    lang = i;
+  void changeLanguage(AppLanguage language) => update(() {
+    widget.onLanguage?.call(language);
     submitted = false;
     hits = [];
     response = null;
@@ -869,7 +893,7 @@ class _HomeState extends State<Home> {
                 : null,
             suffixIcon: IconButton(
               onPressed: busy ? null : submit,
-              tooltip: t('Search', 'തിരയുക', 'بحث'),
+              tooltip: strings.search,
               icon: busy
                   ? const Padding(
                       padding: EdgeInsets.all(8),
@@ -887,7 +911,7 @@ class _HomeState extends State<Home> {
   );
   Widget study(bool ready, Iterable<(bool, List<String>)> rows) {
     return Directionality(
-      textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: Directionality.of(context),
       child: SafeArea(
         bottom: false,
         child: Center(
@@ -923,28 +947,19 @@ class _HomeState extends State<Home> {
                               ? null
                               : () {
                                   stop();
-                                  changeLanguage(lang);
+                                  changeLanguage(widget.language);
                                   scroll.jumpTo(0);
                                 },
                           icon: const Icon(Icons.edit_square, size: 20),
                         ),
                       IconButton(
-                        tooltip: t('Stop audio', 'നിർത്തുക', 'إيقاف'),
+                        tooltip: strings.stopAudio,
                         onPressed: stop,
                         icon: const Icon(Icons.stop_circle_outlined, size: 21),
                       ),
-                      DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: lang,
-                          items: [
-                            for (int i = 0; i < 3; i++)
-                              DropdownMenuItem(
-                                value: i,
-                                child: Text(languages[i]),
-                              ),
-                          ],
-                          onChanged: busy ? null : (i) => changeLanguage(i!),
-                        ),
+                      LanguagePicker(
+                        widget.language,
+                        busy ? null : changeLanguage,
                       ),
                     ],
                   ),
@@ -1111,9 +1126,9 @@ class _HomeState extends State<Home> {
                           spacing: 8,
                           children: [
                             for (final (i, name) in [
-                              t('All', 'എല്ലാം', 'الكل'),
-                              t('Quran', 'ഖുർആൻ', 'القرآن'),
-                              t('Hadith', 'ഹദീസ്', 'الحديث'),
+                              strings.all,
+                              strings.quran,
+                              strings.hadith,
                             ].indexed)
                               ChoiceChip(
                                 label: Text(name),

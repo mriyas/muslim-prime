@@ -1,8 +1,7 @@
 part of 'daily.dart';
 
 extension _Journey on _DailyState {
-  String get journey =>
-      t('Travel & pilgrimage', 'യാത്രയും തീർത്ഥാടനവും', 'السفر والمناسك');
+  String get journey => strings.travelPilgrimage;
   String get mosques => t('Nearby mosques', 'അടുത്ത പള്ളികൾ', 'مساجد قريبة');
   String get scanner => t('Halal scanner', 'ഹലാൽ സ്കാനർ', 'فاحص المكونات');
   String get travel => t('Travel planner', 'യാത്രാ പദ്ധതി', 'مخطط السفر');

@@ -86,8 +86,7 @@ class _Library extends State<QuranLibrary> {
   String get juz => t('Juz', 'ജുസ്അ്', 'جزء');
   String get saved => t('Saved', 'സൂക്ഷിച്ചവ', 'المحفوظات');
   String get ayat => t('ayahs', 'ആയത്തുകൾ', 'آيات');
-  TextDirection get direction =>
-      lang == 2 ? TextDirection.rtl : TextDirection.ltr;
+  TextDirection get direction => Directionality.of(context);
   int tab = 0;
   String query = '';
   final search = TextEditingController();

@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/panel" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="MUSLIM PRIME" android:letterSpacing=".14" android:textSize="11sp" android:textColor="#FFE0A0"/>
+<TextView android:id="@+id/prayer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Next prayer" android:textColor="#FFFFFF" android:textSize="20sp"/>
+<Chronometer android:id="@+id/timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#CCF2DF" android:textSize="14sp"/>
+</LinearLayout>

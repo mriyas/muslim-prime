@@ -1,0 +1,2227 @@
+part of 'quran.dart';
+
+Future<List<dynamic>> _words() async {
+  final data = await rootBundle.load('assets/glosses.gz');
+  return jsonDecode(utf8.decode(gzip.decode(Uint8List.sublistView(data))))
+      as List;
+}
+
+final _glosses = _words();
+
+List<String> arabicWords(Passage v) {
+  final words = v.text(2).trim().split(RegExp(r'\s+'));
+  final join = const {188: 2, 1166: 3, 1744: 7, 3918: 2}[v.id];
+  if (join != null) words[join] = '${words[join]} ${words.removeAt(join + 1)}';
+  return words;
+}
+
+class _Reading extends StatefulWidget {
+  final _Library library;
+  final int id;
+  final bool play, practice;
+  final int? planner;
+  final bool? mushaf;
+  const _Reading(
+    this.library,
+    this.id,
+    this.play,
+    this.mushaf,
+    this.practice,
+    this.planner,
+  );
+  @override
+  State<_Reading> createState() => _ReadingState();
+}
+
+class _ReadingState extends State<_Reading> {
+  late final phones = lib.widget.makeSession?.call() ?? PhoneSession();
+  _Library get lib => widget.library;
+  SharedPreferences get p => lib.p;
+  String t(String e, String m, String a) => lib.t(e, m, a);
+  int get lang => lib.lang;
+  late int current = widget.id;
+  late bool mushaf = widget.practice
+      ? false
+      : widget.planner != null ||
+            (widget.mushaf ?? p.getBool('q.mushaf') ?? false);
+
+  late double size = p.getDouble('q.size') ?? 29;
+  late int translation = p.getInt('q.translation.$lang') ?? lang;
+  late bool hidden = widget.practice;
+  bool repeat = false;
+  int? track;
+  int? queue;
+  int? practice;
+  bool loading = false;
+  late Future<List<Passage>> data;
+  int start = 1, end = 1, position = 1;
+  final positions = ItemPositionsListener.create();
+  ItemScrollController controller = ItemScrollController();
+  AudioPlayer? player;
+  final subscriptions = <StreamSubscription<dynamic>>[];
+  int generation = 0;
+  late String font = savedReadingFont(p);
+  late double speed = p.getDouble('q.speed') ?? 22;
+  bool scrolling = false;
+  int scrollSession = 0;
+  ScrollOffsetController offsetController = ScrollOffsetController();
+  late final AppLifecycleListener lifecycle;
+  String get autoLabel => t('Auto-scroll', 'ഓട്ടോ സ്ക്രോൾ', 'تمرير تلقائي');
+  void awake(bool on) {
+    if (Platform.isAndroid) {
+      const MethodChannel('prime/daily').invokeMethod<void>('reading', on);
+    }
+  }
+
+  void halt() {
+    if (!scrolling) return;
+    scrollSession++;
+    awake(false);
+    setState(() => scrolling = false);
+  }
+
+  Future<void> runScroll() async {
+    if (scrolling) {
+      halt();
+      return;
+    }
+    final height = MediaQuery.sizeOf(context).height;
+    stop();
+    practice = null;
+    hidden = false;
+    final session = ++scrollSession;
+    setState(() => scrolling = true);
+    awake(true);
+    while (mounted && session == scrollSession) {
+      if (mushaf
+          ? !flow.hasClients
+          : !controller.isAttached || positions.itemPositions.value.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        continue;
+      }
+      final atEnd = mushaf
+          ? flow.position.extentAfter < .5
+          : positions.itemPositions.value.any(
+              (v) => v.index == end - start - 1 && v.itemTrailingEdge <= 1.001,
+            );
+      if (atEnd) {
+        // Give the final screen time to be read, even when a page fits in full.
+        double remaining = height * .58;
+        while (remaining > 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+          if (!mounted || session != scrollSession) return;
+          remaining -= speed / 4;
+        }
+        if (end > 6236) {
+          halt();
+          return;
+        }
+        setState(() => load(end));
+        await WidgetsBinding.instance.endOfFrame;
+      } else if (mushaf) {
+        await flow.animateTo(
+          math.min(flow.position.maxScrollExtent, flow.offset + speed * .35),
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.linear,
+        );
+      } else {
+        await offsetController.animateScroll(
+          offset: speed * .35,
+          duration: const Duration(milliseconds: 350),
+        );
+      }
+    }
+  }
+
+  Widget paceBar() => Material(
+    color: const Color(0xffe5eee8),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: t('Pause scrolling', 'നിർത്തുക', 'أوقف التمرير'),
+          onPressed: halt,
+          icon: const Icon(Icons.pause_circle_filled, color: pine),
+        ),
+        const Icon(Icons.remove, size: 16),
+        Expanded(
+          child: Slider(
+            value: speed,
+            min: 6,
+            max: 70,
+            divisions: 32,
+            onChanged: (v) => setState(() => speed = v),
+            onChangeEnd: (v) => p.setDouble('q.speed', v),
+          ),
+        ),
+        const Icon(Icons.add, size: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text(
+            '${speed.round()} px/s',
+            style: const TextStyle(color: pine, fontSize: 12),
+          ),
+        ),
+      ],
+    ),
+  );
+  int get chapter => surah(current);
+  int get page => pageOf(current);
+  String get practiceTitle => t('Memorize', 'മനഃപാഠം', 'حفظ');
+  String get studyTitle => t('Study', 'പഠനം', 'تدبر');
+  String get wordsTitle => t('Word by word', 'വാക്കർത്ഥം', 'معاني الكلمات');
+  String get markTitle => t('Bookmark', 'അടയാളം', 'حفظ الآية');
+  String get playTitle => t('Play', 'കേൾക്കുക', 'تشغيل');
+  String get pauseTitle => t('Pause', 'നിർത്തുക', 'إيقاف مؤقت');
+  @override
+  void initState() {
+    super.initState();
+    lifecycle = AppLifecycleListener(
+      onInactive: () {
+        halt();
+        if (listening) endListening(interrupted: true);
+      },
+      onHide: () {
+        if (listening || starting) endListening(interrupted: true);
+      },
+    );
+    if (widget.practice) practice = current;
+    load(current);
+    final saved = _RecitationHistory.position(p);
+    if (saved != null &&
+        saved.$1 == current &&
+        !widget.play &&
+        !widget.practice &&
+        widget.planner == null) {
+      liveWord = saved.$2;
+      reviewing = true;
+    }
+    positions.itemPositions.addListener(visible);
+    if (widget.play) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) play(current);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    listenToken++;
+    if (listening) speech.invokeMethod('stop');
+    phones.dispose();
+    flow.dispose();
+    lifecycle.dispose();
+    if (scrolling) awake(false);
+    positions.itemPositions.removeListener(visible);
+    generation++;
+    for (final sub in subscriptions) {
+      sub.cancel();
+    }
+    player?.dispose();
+    lib.widget.stop();
+    super.dispose();
+  }
+
+  final paragraphKey = GlobalKey();
+  late final flow = ScrollController(keepScrollOffset: false)
+    ..addListener(flowVisible);
+  (String, double, int?, double, TextScaler)? layout;
+  late Widget passage;
+  final offsets = <int>[];
+
+  RenderParagraph? get paragraph =>
+      paragraphKey.currentContext?.findRenderObject() as RenderParagraph?;
+
+  void reveal(int id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !mushaf || current != id || !flow.hasClients) return;
+      final text = paragraph;
+      if (text == null) return;
+      final y = text
+          .getOffsetForCaret(
+            TextPosition(offset: offsets[id - start]),
+            Rect.zero,
+          )
+          .dy;
+      final top = text
+          .localToGlobal(
+            Offset.zero,
+            ancestor: flow.position.context.storageContext.findRenderObject(),
+          )
+          .dy;
+      flow.jumpTo(
+        id == start
+            ? 0
+            : (flow.offset + top + y).clamp(0.0, flow.position.maxScrollExtent),
+      );
+    });
+  }
+
+  int indexAt(RenderParagraph text, Offset point) {
+    final offset = text.getPositionForOffset(point).offset;
+    return section(offsets, offset) - 1;
+  }
+
+  void flowVisible() {
+    if (!mounted ||
+        !mushaf ||
+        track != null ||
+        !flow.position.isScrollingNotifier.value) {
+      return;
+    }
+    final text = paragraph;
+    if (text == null) return;
+    final top = text
+        .localToGlobal(
+          Offset.zero,
+          ancestor: flow.position.context.storageContext.findRenderObject(),
+        )
+        .dy;
+    final id =
+        start +
+        indexAt(
+          text,
+          Offset(
+            text.size.width - 1,
+            flow.position.viewportDimension * .12 - top,
+          ),
+        );
+    if (current != id) {
+      setState(() => current = id);
+      p.setInt('q.last', id);
+    }
+  }
+
+  Widget continuous(List<Passage> verses) => LayoutBuilder(
+    builder: (context, constraints) {
+      final key = (
+        font,
+        size,
+        track,
+        constraints.maxWidth,
+        MediaQuery.textScalerOf(context),
+      );
+      if (layout != key) {
+        if (layout == null ||
+            layout!.$1 != font ||
+            layout!.$2 != size ||
+            layout!.$4 != key.$4 ||
+            layout!.$5 != key.$5) {
+          reveal(current);
+        }
+        layout = key;
+        offsets.clear();
+        final spans = <TextSpan>[];
+        int offset = 0;
+        for (final v in verses) {
+          offsets.add(offset);
+          final (_, body) = splitOpening(v);
+          final span = TextSpan(
+            style: track == v.id
+                ? const TextStyle(backgroundColor: Color(0xffdff0e8))
+                : widget.planner == v.id
+                ? const TextStyle(backgroundColor: Color(0xffffefc2))
+                : null,
+            children: [
+              if (quarterStarts.contains(v.id) && v.id != 1)
+                const TextSpan(
+                  text: '۞ ',
+                  style: TextStyle(fontFamily: 'QPCHafs', color: _brass),
+                ),
+              ..._ayahSpans(v, body.isEmpty ? v.text(2) : body, font, size),
+              if (v != verses.last) const TextSpan(text: ' '),
+            ],
+          );
+          spans.add(span);
+          offset += span.toPlainText(includeSemanticsLabels: false).length;
+        }
+        offsets.add(offset);
+        final (intro, body) = splitOpening(verses.first);
+        Passage at(Offset point) => verses[indexAt(paragraph!, point)];
+        passage = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            surahBand(verses.first.chapter, true),
+            if (intro.isNotEmpty && body.isNotEmpty)
+              Center(child: _opening(intro, true, size)),
+            GestureDetector(
+              onTapUp: (d) => options(at(d.localPosition)),
+              onLongPressStart: (d) => study(at(d.localPosition), words: true),
+              child: Text.rich(
+                TextSpan(children: spans),
+                key: paragraphKey,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.justify,
+                style: amiri.copyWith(
+                  fontFamily: font,
+                  fontSize: size,
+                  letterSpacing: 0,
+                ),
+              ),
+            ),
+          ],
+        );
+      }
+      return SingleChildScrollView(
+        controller: flow,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [passage, bottom()],
+        ),
+      );
+    },
+  );
+
+  void visible() {
+    if (!mounted ||
+        sessionOpen ||
+        mushaf ||
+        player?.playing == true ||
+        practice != null) {
+      return;
+    }
+    final visible = positions.itemPositions.value.where(
+      (e) => e.itemTrailingEdge > .12 && e.itemLeadingEdge < 1,
+    );
+    if (visible.isEmpty) return;
+    final first = visible.map((e) => e.index).reduce(math.min);
+    if (start + first != current && start + first < end) {
+      setState(() => current = start + first);
+      p.setInt('q.last', current);
+    }
+  }
+
+  void load(int id) {
+    final offsets = surahStarts;
+    final n = section(offsets, id);
+    start = offsets[n - 1];
+    end = offsets[n];
+    position = id - start;
+    layout = null;
+    controller = ItemScrollController();
+    offsetController = ScrollOffsetController();
+    data = lib.widget.corpus.db
+        .query(
+          'docs',
+          where: 'id >= ? AND id < ?',
+          whereArgs: [start, end],
+          orderBy: 'id',
+        )
+        .then((rows) => rows.map(Passage.new).toList());
+    current = id;
+    p.setInt('q.last', id);
+  }
+
+  void focus(int id) {
+    if (!mounted || id < 1 || id > 6236) return;
+    setState(() {
+      if (id < start || id >= end) {
+        load(id);
+      } else {
+        current = id;
+        p.setInt('q.last', id);
+        if (mushaf) {
+          reveal(id);
+        } else if (controller.isAttached) {
+          controller.jumpTo(index: id - start);
+        }
+      }
+    });
+  }
+
+  void error() {
+    if (!mounted) return;
+    queue = null;
+    player?.pause();
+    setState(() {
+      loading = false;
+      track = null;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              'Audio unavailable. Check your connection or download this surah.',
+              'ഓഡിയോ ലഭ്യമല്ല. കണക്ഷൻ പരിശോധിക്കുക.',
+              'الصوت غير متاح. تحقق من الاتصال أو نزّل السورة.',
+            ),
+          ),
+        ),
+      );
+  }
+
+  AudioPlayer createPlayer() {
+    final a = AudioPlayer();
+    subscriptions.add(
+      a.currentIndexStream.listen((index) {
+        if (!mounted || index == null || queue == null || loading) return;
+        final id = surahStarts[queue! - 1] + index;
+        if (id == track) return;
+        track = id;
+        focus(id);
+      }),
+    );
+    subscriptions.add(
+      a.errorStream.listen((_) {
+        if (!loading) error();
+      }),
+    );
+    subscriptions.add(
+      a.playerStateStream.listen((state) {
+        if (!mounted || loading) return;
+        if (state.processingState == ProcessingState.completed &&
+            state.playing) {
+          a.pause();
+          queue = null;
+        }
+        setState(() {});
+      }),
+    );
+    return a;
+  }
+
+  Future<void> play(int id) async {
+    halt();
+    final gen = ++generation;
+    lib.widget.stop();
+    final a = player ??= createPlayer();
+    setState(() {
+      loading = true;
+      track = id;
+    });
+    focus(id);
+    final s = surah(id);
+    try {
+      await a.pause();
+      if (!mounted || gen != generation) return;
+      if (queue != s) {
+        queue = null;
+        await a
+            .setAudioSources([
+              for (int n = surahStarts[s - 1]; n < surahStarts[s]; n++)
+                AudioSource.uri(lib.audio.source(lib.voice, n)),
+            ], initialIndex: ayah(id) - 1)
+            .timeout(const Duration(seconds: 35));
+        if (!mounted || gen != generation) return;
+        queue = s;
+      } else {
+        await a.seek(Duration.zero, index: ayah(id) - 1);
+      }
+      if (!mounted || gen != generation) return;
+      await a.setLoopMode(
+        repeat || practice != null ? LoopMode.one : LoopMode.off,
+      );
+      if (!mounted || gen != generation) return;
+      setState(() => loading = false);
+      await a.play();
+    } catch (_) {
+      if (gen == generation) error();
+    }
+  }
+
+  void stop() {
+    generation++;
+    player?.stop();
+    queue = null;
+    setState(() {
+      track = null;
+      loading = false;
+    });
+  }
+
+  void toggle(int id) {
+    halt();
+    if (loading) {
+      stop();
+      return;
+    }
+    if (track == id && queue != null) {
+      if (player!.playing) {
+        player!.pause();
+      } else {
+        focus(id);
+        player!.play().catchError((_) {
+          error();
+        });
+      }
+    } else {
+      play(id);
+    }
+  }
+
+  void change(int id) {
+    halt();
+    stop();
+    practice = null;
+    hidden = false;
+    focus(id);
+  }
+
+  void mark(int id) {
+    final marks = lib.ids('q.bookmarks');
+    if (!marks.remove(id)) {
+      marks.add(id);
+    }
+    p.setStringList('q.bookmarks', marks.map((n) => '$n').toList());
+    setState(() {});
+  }
+
+  Future<void> note(int id) async {
+    var value = p.getString('q.note.$id') ?? '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(labelOf(id, lang)),
+        content: TextFormField(
+          initialValue: value,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 6,
+          maxLength: 1200,
+          onChanged: (v) => value = v,
+          decoration: InputDecoration(
+            hintText: t('Private reflection', 'സ്വകാര്യ കുറിപ്പ്', 'تأمل خاص'),
+          ),
+        ),
+        actions: [
+          const CloseButton(),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, value.trim()),
+            child: Text(t('Save', 'സൂക്ഷിക്കുക', 'حفظ')),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result.isEmpty) {
+      p.remove('q.note.$id');
+    } else {
+      p.setString('q.note.$id', result);
+      if (!lib.ids('q.bookmarks').contains(id)) mark(id);
+    }
+    setState(() {});
+  }
+
+  void rehearse(int id) {
+    halt();
+    stop();
+    if (mushaf) {
+      mushaf = false;
+      load(id);
+    } else {
+      focus(id);
+    }
+    setState(() {
+      practice = id;
+      hidden = true;
+    });
+  }
+
+  void grade(int id, bool good) {
+    final list = lib.ids('q.review');
+    if (!list.contains(id)) list.add(id);
+    const days = [1, 3, 7, 14, 30];
+    final level = good ? math.min(4, (p.getInt('q.level.$id') ?? -1) + 1) : 0;
+    final when = DateTime.now().add(
+      good ? Duration(days: days[level]) : const Duration(minutes: 10),
+    );
+    p.setStringList('q.review', list.map((v) => '$v').toList());
+    p.setInt('q.level.$id', good ? level : -1);
+    p.setInt('q.due.$id', when.millisecondsSinceEpoch);
+    stop();
+    setState(() {
+      practice = null;
+      hidden = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${t("Next review", "അടുത്ത ആവർത്തനം", "المراجعة القادمة")} · ${good ? "${days[level]} d" : "10 min"}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> sheet(WidgetBuilder builder) async {
+    halt();
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: paper,
+      builder: (c) => Directionality(
+        textDirection: lib.direction,
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(c).height * .79,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                0,
+                18,
+                22 + MediaQuery.viewInsetsOf(c).bottom,
+              ),
+              child: Builder(builder: builder),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void moveToWord(int id, int word) {
+    if (id != current) {
+      if (id < start || id >= end) {
+        load(id);
+      } else {
+        current = id;
+      }
+      p.setInt('q.last', id);
+      p.setInt('mentor.verse', id);
+    }
+    liveWord = word;
+  }
+
+  bool listening = false, starting = false;
+  int listenToken = 0, liveWord = 0;
+  final livePage = GlobalKey<_RecitationPageState>();
+  String? notice;
+  bool reviewing = false;
+  late final history = _RecitationHistory(p);
+  Map<FlowPoint, int> get attempts => history.attempts;
+  bool get inPractice => listening || starting;
+  bool get sessionOpen => inPractice || reviewing;
+  void closeReview() {
+    setState(() {
+      reviewing = false;
+      notice = null;
+      position = current - start;
+      layout = null;
+    });
+  }
+
+  String get micTitle =>
+      t('Listen as I recite', 'പാരായണം കേൾക്കുക', 'استمع لتلاوتي');
+  void endListening({bool interrupted = false, bool changingChapter = false}) {
+    listenToken++;
+    if (listening) speech.invokeMethod('stop');
+    if (!mounted) return;
+    setState(() {
+      reviewing = (reviewing || listening) && !changingChapter;
+      listening = starting = false;
+      notice = interrupted
+          ? t('App inactive', 'ആപ്പ് സജീവമല്ല', 'التطبيق غير نشط')
+          : null;
+      layout = null;
+      position = current - start;
+    });
+  }
+
+  Future<void> listenAlong({bool changingChapter = false}) async {
+    halt();
+    stop();
+    lib.widget.stop();
+    final token = ++listenToken;
+    bool active() =>
+        mounted &&
+        token == listenToken &&
+        (ModalRoute.of(context)?.isCurrent ?? false);
+    setState(() {
+      final saved = history.last;
+      liveWord = !changingChapter && saved != null && saved.$1 == current
+          ? saved.$2
+          : 0;
+      starting = true;
+      notice = null;
+      phones.scores.clear();
+    });
+    try {
+      if (!await phones.prepare()) {
+        if (!mounted || !active()) return;
+        final download = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(coachTitle(lang)),
+            content: Text(
+              t(
+                'Download the offline recitation model (390 MB)?',
+                'ഓഫ്‌ലൈൻ മോഡൽ ഡൗൺലോഡ് ചെയ്യണോ (390 MB)?',
+                'تنزيل نموذج التلاوة دون اتصال (390 MB)؟',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(MaterialLocalizations.of(c).cancelButtonLabel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(t('Download', 'ഡൗൺലോഡ്', 'تنزيل')),
+              ),
+            ],
+          ),
+        );
+        if (!active() || download != true) return;
+        if (!await phones.prepare(download: true)) {
+          throw const FormatException();
+        }
+      }
+      if (!active()) return;
+      final permission = await speech.invokeMethod<bool>('permission');
+      if (!active()) return;
+      if (permission != true) {
+        notice = t(
+          'Microphone permission needed',
+          'മൈക്ക് അനുമതി വേണം',
+          'اسمح باستخدام الميكروفون',
+        );
+        return;
+      }
+      final verses = await data;
+      if (!active()) return;
+      if (liveWord >= spokenWords(verses[current - start].text(2)).length) {
+        liveWord = 0;
+      }
+      setState(() {
+        reviewing = false;
+        starting = false;
+        listening = true;
+      });
+      // The model scores the resume word again. Keep its original color.
+      final origin = (current, liveWord);
+      final preserveOrigin =
+          history.last == origin && history.scores.containsKey(origin);
+      phones.visibleWords = () => livePage.currentState?.visibleWords() ?? [];
+      await phones.streamRecitation(origin, active, (point, _, done) async {
+        if (!active()) return;
+        setState(() {
+          if (preserveOrigin) phones.scores.remove(origin);
+          history.record(point, phones.scores);
+          moveToWord(point.$1, point.$2);
+          if (done) {
+            notice = t(
+              'Final ayah complete',
+              'അവസാന ആയത്ത് പൂർത്തിയായി',
+              'اكتملت الآية الأخيرة',
+            );
+          }
+        });
+      });
+    } catch (e) {
+      if (active()) {
+        notice = t(
+          starting
+              ? 'Unable to prepare the model or microphone. Check permissions and storage.'
+              : e is PlatformException && e.code == 'inferPhones'
+              ? 'Model error. Restart listening.'
+              : 'Check microphone access and try again.',
+          'വീണ്ടും ശ്രമിക്കുക.',
+          'توقف الاستماع. حاول مرة أخرى.',
+        );
+      }
+    } finally {
+      if (mounted && token == listenToken) {
+        setState(() {
+          reviewing = listening || reviewing;
+          starting = listening = false;
+          position = current - start;
+          layout = null;
+        });
+      }
+    }
+  }
+
+  void listenChapter(int target) {
+    if (!listening || target < 1 || target >= surahStarts.length) return;
+    // Invalidate the old audio window before changing the passage. The
+    // verified phoneme model stays owned by the reader.
+    endListening(changingChapter: true);
+    load(surahStarts[target - 1]);
+    unawaited(listenAlong(changingChapter: true));
+  }
+
+  Widget listeningNavigation() => Material(
+    color: const Color(0xfff1f5ed),
+    child: Row(
+      children: [
+        for (final delta in [-1, 1])
+          Expanded(
+            child: TextButton(
+              key: ValueKey(delta == 1 ? 'next-chapter' : 'previous-chapter'),
+              onPressed:
+                  !listening ||
+                      chapter + delta < 1 ||
+                      chapter + delta >= surahStarts.length
+                  ? null
+                  : () => listenChapter(chapter + delta),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (delta < 0) const Icon(Icons.chevron_left),
+                  Flexible(
+                    child: Text(
+                      delta < 0
+                          ? t('Previous chapter', 'മുൻ സൂറ', 'السورة السابقة')
+                          : t('Next chapter', 'അടുത്ത സൂറ', 'السورة التالية'),
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (delta > 0) const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget listeningBar() => Material(
+    color: const Color(0xffedf5f0),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 5, 14, 8),
+      child: Column(
+        children: [
+          if (starting) ...[
+            Text(
+              t(
+                'Preparing offline model…',
+                'മോഡൽ തയ്യാറാക്കുന്നു…',
+                'تجهيز النموذج…',
+              ),
+            ),
+            ValueListenableBuilder<double>(
+              valueListenable: phones.progress,
+              builder: (_, v, child) =>
+                  LinearProgressIndicator(value: v > 0 && v < 1 ? v : null),
+            ),
+          ],
+          if (listening) ...[
+            Row(
+              children: [
+                Expanded(child: VoiceMeter(lang)),
+                const SizedBox(width: 6),
+                Text(
+                  reference(current),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: pine,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                children: [
+                  for (final band in MatchBand.values)
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: band.fill,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            band.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: band.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (notice != null)
+            Semantics(
+              liveRegion: true,
+              child: Row(
+                children: [
+                  const Icon(Icons.mic_off_rounded, color: pine),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "${t('Listening stopped', 'കേൾക്കുന്നത് നിർത്തി', 'توقف الاستماع')} · $notice",
+                      style: const TextStyle(
+                        color: pine,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => setState(() => notice = null),
+                    icon: const Icon(Icons.close),
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  void coach(Passage v) {
+    halt();
+    stop();
+    lib.widget.stop();
+    lib.widget.onRecite?.call(v.id, phones);
+  }
+
+  void askVerse(Passage v) {
+    halt();
+    player?.pause();
+    lib.widget.ask?.call(v);
+  }
+
+  String get askTitle =>
+      t('Ask about ayah', 'ആയത്തിനെക്കുറിച്ച് ചോദിക്കൂ', 'اسأل عن الآية');
+
+  Future<void> study(Passage v, {bool words = false}) async {
+    player?.pause();
+    await sheet(
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(labelOf(v.id, lang), style: titleStyle),
+          gap,
+          if (words)
+            FutureBuilder(
+              future: _glosses,
+              builder: (context, snap) {
+                if (snap.hasError) return const Text('Word data unavailable');
+                if (!snap.hasData) return const LinearProgressIndicator();
+                final gloss = snap.data![v.id - 1] as List;
+                final arabic = arabicWords(v);
+                return Column(
+                  children: [
+                    Wrap(
+                      textDirection: TextDirection.rtl,
+                      spacing: 7,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (int i = 0; i < arabic.length; i++)
+                          lib.tile(
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    arabic[i],
+                                    style: amiri.copyWith(
+                                      fontFamily: readingFont(font, arabic[i]),
+                                    ),
+                                    textDirection: TextDirection.rtl,
+                                  ),
+                                  Text(
+                                    gloss[i] as String,
+                                    textDirection: TextDirection.ltr,
+                                    style: const TextStyle(color: muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    gap,
+                    const Text('English · QuranWBW via tezcane/data-quran'),
+                    TextButton(
+                      onPressed: () => launchUrl(
+                        Uri.https('corpus.quran.com', '/wordbyword.jsp', {
+                          'chapter': '${v.chapter}',
+                          'verse': '${v.number}',
+                        }),
+                      ),
+                      child: const Text('Quranic Arabic Corpus ↗'),
+                    ),
+                  ],
+                );
+              },
+            )
+          else
+            PassageView(
+              v,
+              lang,
+              lib.widget.speak,
+              ask: lib.widget.ask == null ? null : askVerse,
+              expanded: true,
+            ),
+          if (!words)
+            IconButton(
+              onPressed: lib.widget.stop,
+              icon: const Icon(Icons.stop_circle_outlined),
+            ),
+        ],
+      ),
+    );
+    lib.widget.stop();
+  }
+
+  Future<void> settings() async {
+    await sheet(
+      (c) => StatefulBuilder(
+        builder: (c, update) {
+          void apply(VoidCallback f) {
+            setState(f);
+            update(() {});
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                t(
+                  'Reading preferences',
+                  'വായനാ ക്രമീകരണങ്ങൾ',
+                  'إعدادات القراءة',
+                ),
+                style: titleStyle,
+              ),
+              gap,
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(t('Mushaf', 'മുസ്ഹഫ്', 'المصحف')),
+                subtitle: Text(
+                  t(
+                    'One continuous scroll per surah',
+                    'ഓരോ സൂറത്തും ഒറ്റ പേജിൽ',
+                    'كل سورة في صفحة واحدة',
+                  ),
+                ),
+                value: mushaf,
+                onChanged: (v) => apply(() {
+                  if (v) {
+                    practice = null;
+                    hidden = false;
+                  }
+                  mushaf = v;
+                  p.setBool('q.mushaf', v);
+                  load(current);
+                }),
+              ),
+              Text(
+                t('Quran font', 'ഖുർആൻ ഫോണ്ട്', 'خط القرآن'),
+                style: titleStyle,
+              ),
+              const SizedBox(height: 10),
+              for (final entry in readingFonts.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: lib.tile(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            font == entry.key
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            color: pine,
+                            size: 19,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              entry.value,
+                              style: const TextStyle(fontSize: 13, color: ink),
+                            ),
+                          ),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'ٱلْحَمْدُ لِلَّهِ',
+                                style: amiri.copyWith(
+                                  fontFamily: entry.key,
+                                  height: 1.85,
+                                  fontSize: size,
+                                ),
+                                textDirection: TextDirection.rtl,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    color: font == entry.key
+                        ? const Color(0xffdceee5)
+                        : Colors.white,
+                    tap: () => apply(() {
+                      font = entry.key;
+                      ArabicFontScope.select(context, p, font);
+                    }),
+                  ),
+                ),
+              Slider(
+                value: size,
+                min: 22,
+                max: 44,
+                divisions: 11,
+                label: size.round().toString(),
+                onChanged: (v) => apply(() {
+                  size = v;
+                  p.setDouble('q.size', size);
+                }),
+              ),
+              if (!mushaf) ...[
+                Text(t('Translation', 'പരിഭാഷ', 'الترجمة'), style: titleStyle),
+                gap,
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (i, label) in [
+                      'English',
+                      'മലയാളം',
+                      'العربية',
+                      'English + മലയാളം',
+                    ].indexed)
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: translation == i,
+                        onSelected: (_) => apply(() {
+                          translation = i;
+                          p.setInt('q.translation.$lang', i);
+                        }),
+                      ),
+                  ],
+                ),
+                gap,
+              ],
+              Text(t('Reciter', 'ഖാരിഅ്', 'القارئ'), style: titleStyle),
+              lib.voices((v) {
+                stop();
+                apply(() => p.setInt('q.voice', v));
+              }),
+              Text(
+                'EveryAyah.com · ${lib.audio.saved(lib.voice, chapter)} / ${count(chapter)}',
+                style: const TextStyle(color: muted),
+              ),
+              gap,
+              Center(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(c),
+                  child: Text(t('Done', 'ശരി', 'تم')),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void jump() {
+    int target = ayah(current);
+    final max = count(chapter);
+    sheet(
+      (c) => Column(
+        children: [
+          Text(title(chapter, lang), style: titleStyle),
+          gap,
+          TextFormField(
+            initialValue: '$target',
+            keyboardType: TextInputType.number,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (s) {
+              final n = int.tryParse(s ?? '') ?? 0;
+              return n < 1 || n > max ? '1 – $max' : null;
+            },
+            onChanged: (v) => target = int.tryParse(v) ?? 0,
+            decoration: InputDecoration(labelText: '1 – $max'),
+          ),
+          gap,
+          FilledButton(
+            onPressed: () {
+              if (target > 0 && target <= max) {
+                Navigator.pop(c);
+                change(surahStarts[chapter - 1] + target - 1);
+              }
+            },
+            child: Text(t('Go', 'പോകുക', 'انتقل')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget translationBlock(Passage v, int l) {
+    final text = v.text(l);
+    final split = text.indexOf('\n\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SelectableText(
+          split < 0 ? text : text.substring(0, split),
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 1.62,
+            color: Color(0xff354f4c),
+          ),
+        ),
+        if (split >= 0)
+          ExpansionTile(
+            key: ValueKey((v.id, l)),
+            tilePadding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text(
+              l == 0 ? 'Translator’s notes' : 'വിവർത്തകന്റെ കുറിപ്പുകൾ',
+              style: const TextStyle(fontSize: 13, color: muted),
+            ),
+            children: [
+              SelectableText(
+                text.substring(split + 2),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(height: 1.6, color: muted),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget verse(Passage v) {
+    final id = v.id;
+    final active = track == id;
+    final practiceHere = practice == id;
+    final marked = lib.ids('q.bookmarks').contains(id);
+    final noteText = p.getString('q.note.$id');
+    final show = !(practiceHere && hidden);
+    final playing = active && player?.playing == true;
+    Widget button(IconData icon, String label, VoidCallback f) => IconButton(
+      tooltip: label,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 21, color: pine),
+      onPressed: f,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (v.number == 1) surahBand(v.chapter, false),
+        if (quarterStarts.contains(id) && id != 1)
+          divisionMark(quarterStarts.indexOf(id)),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xffdff0e8) : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          padding: const EdgeInsets.fromLTRB(13, 9, 13, 15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: active ? pine : const Color(0xffe5eee8),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Text(
+                      reference(id),
+                      style: TextStyle(
+                        color: active ? Colors.white : pine,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  button(
+                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    playing ? pauseTitle : playTitle,
+                    () => toggle(id),
+                  ),
+                  button(
+                    Icons.translate_rounded,
+                    wordsTitle,
+                    () => study(v, words: true),
+                  ),
+                  button(
+                    Icons.school_outlined,
+                    practiceTitle,
+                    () => rehearse(id),
+                  ),
+                  button(
+                    marked
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    markTitle,
+                    () => mark(id),
+                  ),
+                  button(Icons.more_horiz, studyTitle, () => options(v)),
+                ],
+              ),
+              if (show) ...[
+                GestureDetector(
+                  onTap: () => options(v),
+                  onLongPress: () => study(v, words: true),
+                  child: verseArt(v, font, size, false),
+                ),
+                for (final l in [0, 1])
+                  if (translation == l || translation == 3)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: translationBlock(v, l),
+                    ),
+                if (noteText != null)
+                  TextButton.icon(
+                    onPressed: () => note(id),
+                    icon: const Icon(Icons.edit_note),
+                    label: Text(noteText),
+                  ),
+                if (!practiceHere)
+                  Wrap(
+                    children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.menu_book_rounded, size: 17),
+                        label: Text(
+                          t(
+                            'Translation & tafsir',
+                            'പരിഭാഷയും തഫ്സീറും',
+                            'الترجمة والتفسير',
+                          ),
+                        ),
+                        onPressed: () => study(v),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.mic_rounded, size: 18),
+                        label: Text(coachTitle(lang)),
+                        onPressed: () => coach(v),
+                      ),
+                      if (lib.widget.ask != null)
+                        TextButton.icon(
+                          icon: const Icon(Icons.auto_awesome, size: 17),
+                          label: Text(askTitle),
+                          onPressed: () => askVerse(v),
+                        ),
+                    ],
+                  ),
+              ] else
+                TextButton.icon(
+                  onPressed: () => setState(() => hidden = false),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: Text(t('Reveal ayah', 'ആയത്ത് കാണുക', 'إظهار الآية')),
+                ),
+              if (practiceHere)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (show) ...[
+                      TextButton(
+                        onPressed: () => grade(id, false),
+                        child: Text(t('Again', 'വീണ്ടും', 'مرة أخرى')),
+                      ),
+                      FilledButton(
+                        onPressed: () => grade(id, true),
+                        child: Text(t('Recalled', 'ഓർമ്മയുണ്ട്', 'تذكرت')),
+                      ),
+                    ],
+                    CloseButton(
+                      onPressed: () {
+                        stop();
+                        setState(() => practice = null);
+                      },
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const Divider(color: Color(0xffe3e8df), height: 14),
+      ],
+    );
+  }
+
+  void options(Passage v) {
+    final id = v.id;
+    sheet((c) {
+      Widget action(IconData icon, String label, VoidCallback f) => ListTile(
+        leading: Icon(icon, color: pine),
+        title: Text(label),
+        onTap: () {
+          Navigator.pop(c);
+          f();
+        },
+      );
+      return Column(
+        children: [
+          Text(labelOf(id, lang), style: titleStyle),
+          if (canMark(id))
+            action(Icons.check, markLabel(id), () => markThrough(id)),
+          action(Icons.play_circle_outline, playTitle, () => play(id)),
+          action(Icons.mic_rounded, coachTitle(lang), () => coach(v)),
+          if (lib.widget.ask != null)
+            action(Icons.auto_awesome, askTitle, () => askVerse(v)),
+          action(Icons.menu_book, studyTitle, () => study(v)),
+          action(Icons.translate, wordsTitle, () => study(v, words: true)),
+          action(
+            Icons.bookmark,
+            lib.ids('q.bookmarks').contains(id)
+                ? t('Remove bookmark', 'അടയാളം നീക്കുക', 'حذف العلامة')
+                : markTitle,
+            () => mark(id),
+          ),
+          action(
+            Icons.edit_note,
+            t('Reflection', 'കുറിപ്പ്', 'تأمل'),
+            () => note(id),
+          ),
+          action(Icons.school, practiceTitle, () => rehearse(id)),
+          if (lib.ids('q.review').contains(id))
+            action(
+              Icons.remove_circle_outline,
+              t(
+                'Remove from revision',
+                'ആവർത്തനം നീക്കുക',
+                'إزالة من المراجعة',
+              ),
+              () {
+                final ids = lib.ids('q.review')..remove(id);
+                p.setStringList('q.review', ids.map((n) => '$n').toList());
+                p.remove('q.level.$id');
+                p.remove('q.due.$id');
+              },
+            ),
+          action(
+            Icons.copy,
+            t('Copy Arabic', 'അറബി പകർത്തുക', 'نسخ الآية'),
+            () => Clipboard.setData(
+              ClipboardData(
+                text: '${v.text(2)} [${reference(id)}] · Tanzil.net',
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  String time(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+  Widget playerBar() {
+    final id = track ?? current;
+    final playing = player?.playing == true;
+    final buffering = player?.processingState == ProcessingState.buffering;
+    final voice = reciters.keys.elementAt(lib.voice);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: ocean,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (track != null)
+                StreamBuilder<Duration>(
+                  stream: player?.positionStream,
+                  builder: (c, s) {
+                    final length = player?.duration ?? Duration.zero;
+                    final pos = s.data ?? Duration.zero;
+                    const style = TextStyle(
+                      fontSize: 11,
+                      color: Colors.white70,
+                    );
+                    return SizedBox(
+                      height: 29,
+                      child: Row(
+                        children: [
+                          Text(time(pos), style: style),
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(c).copyWith(
+                                trackHeight: 3,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 5,
+                                ),
+                                overlayShape: const RoundSliderOverlayShape(
+                                  overlayRadius: 12,
+                                ),
+                              ),
+                              child: Slider(
+                                activeColor: gold,
+                                inactiveColor: Colors.white24,
+                                value:
+                                    (pos.inMilliseconds /
+                                            math.max(1, length.inMilliseconds))
+                                        .clamp(0, 1),
+                                onChanged: length == Duration.zero
+                                    ? null
+                                    : (v) => player?.seek(length * v),
+                              ),
+                            ),
+                          ),
+                          Text(time(length), style: style),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: settings,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            reference(id),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 15,
+                            ),
+                          ),
+                          Text(
+                            voice,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xffbee4d7),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: id <= 1 ? null : () => play(id - 1),
+                    icon: const Icon(Icons.skip_previous_rounded),
+                    color: Colors.white,
+                    disabledColor: Colors.white30,
+                  ),
+                  IconButton.filled(
+                    tooltip: playing ? pauseTitle : playTitle,
+                    style: IconButton.styleFrom(
+                      backgroundColor: gold,
+                      foregroundColor: ocean,
+                    ),
+                    onPressed: () => toggle(id),
+                    icon: loading || buffering
+                        ? const SizedBox.square(
+                            dimension: 21,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: id >= 6236 ? null : () => play(id + 1),
+                    icon: const Icon(Icons.skip_next_rounded),
+                    color: Colors.white,
+                    disabledColor: Colors.white30,
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: t('Repeat ayah', 'ആവർത്തിക്കുക', 'تكرار الآية'),
+                    onPressed: practice != null
+                        ? null
+                        : () {
+                            setState(() => repeat = !repeat);
+                            player?.setLoopMode(
+                              repeat ? LoopMode.one : LoopMode.off,
+                            );
+                          },
+                    icon: Icon(
+                      Icons.repeat_one_rounded,
+                      color: repeat || practice != null ? gold : Colors.white54,
+                      size: 22,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool canMark(int id) {
+    final next = khatamRead(p) + 1;
+    return widget.planner != null && start <= next && next <= id;
+  }
+
+  String markLabel(int id) => t(
+    'Mark through ${reference(id)} read',
+    '${reference(id)} വരെ വായിച്ചു',
+    'قرأت حتى ${reference(id)}',
+  );
+
+  void markThrough(int id) {
+    p.setInt('q.ayahs', id);
+    if (id >= widget.planner!) {
+      Navigator.pop(context);
+    } else {
+      change(id + 1);
+    }
+  }
+
+  Widget bottom() {
+    final next = chapter + 1;
+    final n = chapter;
+    final indexes = surahStarts;
+    return Column(
+      children: [
+        if (canMark(end - 1))
+          FilledButton.tonalIcon(
+            onPressed: () => markThrough(end - 1),
+            icon: const Icon(Icons.check),
+            label: Text(markLabel(end - 1)),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: n > 1 ? () => change(indexes[n - 2]) : null,
+            ),
+            Flexible(
+              child: TextButton(
+                onPressed: jump,
+                child: Text(title(chapter, lang)),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: next < indexes.length
+                  ? () => change(indexes[next - 1])
+                  : null,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: lib.direction,
+    child: Scaffold(
+      backgroundColor: const Color(0xfffffdf7),
+      appBar: AppBar(
+        backgroundColor: const Color(0xfffffdf7),
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: sessionOpen ? null : jump,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title(chapter, lang),
+                style: titleStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                '${lib.page} $page  ·  ${lib.juz} ${juzOf(current)}  ▾',
+                style: const TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            key: const ValueKey('listen-along'),
+            tooltip: inPractice
+                ? t('Stop listening', 'നിർത്തുക', 'إيقاف الاستماع')
+                : micTitle,
+            isSelected: inPractice,
+            onPressed: () => inPractice ? endListening() : listenAlong(),
+            icon: const Icon(Icons.mic_none_rounded, color: pine),
+            selectedIcon: const Icon(Icons.stop_circle_rounded, color: pine),
+          ),
+          IconButton(
+            tooltip: autoLabel,
+            onPressed: sessionOpen ? null : runScroll,
+            icon: Icon(
+              scrolling
+                  ? Icons.pause_circle_filled
+                  : Icons.vertical_align_bottom_rounded,
+              color: pine,
+            ),
+          ),
+          IconButton(
+            tooltip: t('Jump', 'തിരഞ്ഞെടുക്കുക', 'انتقل'),
+            onPressed: sessionOpen ? null : jump,
+            icon: const Icon(Icons.pin_outlined),
+          ),
+          IconButton(
+            tooltip: t(
+              'Reading preferences',
+              'വായനാ ക്രമീകരണങ്ങൾ',
+              'إعدادات القراءة',
+            ),
+            onPressed: sessionOpen ? null : settings,
+            icon: const Icon(Icons.text_fields_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              children: [
+                if (inPractice || notice != null) listeningBar(),
+                if (!sessionOpen && widget.planner != null)
+                  TextButton.icon(
+                    icon: const Icon(Icons.flag_outlined),
+                    label: Text(
+                      '${reference(khatamRead(p) + 1)} → ${reference(widget.planner!)}',
+                    ),
+                    onPressed: () => change(khatamRead(p) + 1),
+                  ),
+                if (scrolling) paceBar(),
+                Expanded(
+                  child: FutureBuilder<List<Passage>>(
+                    key: ValueKey((start, end, mushaf)),
+                    future: data,
+                    builder: (c, snap) {
+                      if (snap.hasError) {
+                        return Center(
+                          child: Text(
+                            t('Reader unavailable', 'ലഭ്യമല്ല', 'غير متاح'),
+                          ),
+                        );
+                      }
+                      if (!snap.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final verses = snap.data!;
+                      if (sessionOpen) {
+                        return RecitationPage(
+                          key: reviewing && !starting ? null : livePage,
+                          verses: verses,
+                          verse: verses[current - start],
+                          word: liveWord,
+                          retry: false,
+                          continuous: true,
+                          scores: history.scores,
+                          onPractice: reviewing && !starting
+                              ? practiceWord
+                              : null,
+                          mushaf: mushaf,
+                          font: font,
+                          size: size,
+                          translation: translation,
+                        );
+                      }
+
+                      return Listener(
+                        onPointerDown: (_) => halt(),
+                        child: mushaf
+                            ? continuous(verses)
+                            : ScrollablePositionedList.builder(
+                                scrollOffsetController: offsetController,
+                                key: ObjectKey(controller),
+                                itemScrollController: controller,
+                                itemPositionsListener: positions,
+                                initialScrollIndex: position,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 13,
+                                ),
+                                itemCount: verses.length,
+                                itemBuilder: (c, i) => i == verses.length - 1
+                                    ? Column(
+                                        children: [verse(verses[i]), bottom()],
+                                      )
+                                    : verse(verses[i]),
+                              ),
+                      );
+                    },
+                  ),
+                ),
+                if (reviewing && !starting)
+                  reviewSummary()
+                else if (inPractice)
+                  listeningNavigation()
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 5, 12, 10),
+                    child: playerBar(),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// Keep the English/Malayalam translations in list mode and the continuous
+// paragraph in Mushaf. Append upcoming verses without shifting the visible text.
+class RecitationPage extends StatefulWidget {
+  final List<Passage> verses;
+  final Passage verse;
+  final int word, translation;
+  final bool retry, mushaf, continuous;
+  final Map<FlowPoint, int> scores;
+  final void Function(FlowPoint, String)? onPractice;
+  final String font;
+  final double size;
+  const RecitationPage({
+    super.key,
+    required this.verses,
+    required this.verse,
+    required this.word,
+    required this.retry,
+    this.continuous = false,
+    this.scores = const {},
+    this.onPractice,
+    required this.mushaf,
+    required this.font,
+    required this.size,
+    required this.translation,
+  });
+  @override
+  State<RecitationPage> createState() => _RecitationPageState();
+}
+
+class _RecitationPageState extends State<RecitationPage> {
+  final scroll = ScrollController(keepScrollOffset: false);
+  final activeText = GlobalKey();
+  final paragraphs = <int, GlobalKey>{};
+  final ranges = <int, List<(int, int, FlowPoint)>>{};
+
+  // Read the actual rendered lines, including manual scrolling and font changes.
+  List<FlowPoint> visibleWords() {
+    if (!scroll.hasClients) return [];
+    final viewport = scroll.position.context.storageContext.findRenderObject();
+    final result = <FlowPoint>[];
+    for (final entry in ranges.entries) {
+      final key = widget.mushaf || entry.key == widget.verse.id
+          ? activeText
+          : paragraphs[entry.key];
+      final text = key?.currentContext?.findRenderObject() as RenderParagraph?;
+      if (text == null || !text.hasSize) continue;
+      final top = text.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      final bottom = scroll.position.viewportDimension - top;
+      if (bottom <= 0 || top + text.size.height <= 0) continue;
+      final first = top >= 0
+          ? 0
+          : text.getPositionForOffset(Offset(text.size.width, -top)).offset;
+      final last = bottom >= text.size.height
+          ? text.text.toPlainText().length
+          : text.getPositionForOffset(Offset(0, bottom)).offset;
+      for (final (start, end, point) in entry.value) {
+        if (end > first && start <= last) result.add(point);
+      }
+    }
+    return result;
+  }
+
+  final taps = <FlowPoint, TapGestureRecognizer>{};
+  int offset = 0;
+  (int, int, bool, Size, TextScaler, int)? last;
+  @override
+  void dispose() {
+    for (final tap in taps.values) {
+      tap.dispose();
+    }
+    scroll.dispose();
+    super.dispose();
+  }
+
+  double? lastLine;
+  int? windowStart;
+  int windowEnd = 0;
+
+  // Keep one line of context above the recited line. Consecutive words on
+  // the same line must never interrupt an animation that is already running.
+  void follow(bool initial, double lineHeight) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final text =
+          activeText.currentContext?.findRenderObject() as RenderParagraph?;
+      if (text == null) return;
+      final boxes = text.getBoxesForSelection(
+        TextSelection(baseOffset: offset, extentOffset: offset + 1),
+      );
+      final y = boxes.isEmpty
+          ? text.getOffsetForCaret(TextPosition(offset: offset), Rect.zero).dy +
+                lineHeight / 2
+          : boxes.first.toRect().center.dy;
+      final pos = scroll.position;
+      final visibleY = text
+          .localToGlobal(
+            Offset(0, y),
+            ancestor: pos.context.storageContext.findRenderObject(),
+          )
+          .dy;
+      final absoluteY = pos.pixels + visibleY;
+      if (!initial &&
+          lastLine != null &&
+          (absoluteY - lastLine!).abs() < lineHeight * .5) {
+        return;
+      }
+      lastLine = absoluteY;
+      final height = pos.viewportDimension;
+      final top = 18 + lineHeight * .5;
+      // On very short screens scroll earlier so the active word stays in view.
+      final threshold = math.min(
+        top + lineHeight * 1.65,
+        height - lineHeight * .6,
+      );
+      if (!initial && visibleY >= lineHeight * .42 && visibleY < threshold) {
+        return;
+      }
+      final target = math.min(height * .42, initial ? top : top + lineHeight);
+      final goal = (absoluteY - target).clamp(0.0, pos.maxScrollExtent);
+      if (initial) {
+        scroll.jumpTo(goal);
+      } else if ((goal - pos.pixels).abs() > 3) {
+        scroll.animateTo(
+          goal,
+          duration: const Duration(milliseconds: 440),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      final id = widget.verse.id;
+      final stamp = (
+        id,
+        widget.word,
+        widget.retry,
+        box.biggest,
+        MediaQuery.textScalerOf(context),
+        widget.verses.length,
+      );
+      if (stamp != last) {
+        final initial =
+            last == null ||
+            last!.$4 != box.biggest ||
+            last!.$5 != stamp.$5 ||
+            id < last!.$1;
+        follow(initial, stamp.$5.scale(widget.size) * amiri.height!);
+        last = stamp;
+      }
+      final spans = <TextSpan>[];
+      final rows = <Widget>[];
+      final style = amiri.copyWith(
+        fontFamily: widget.font,
+        fontSize: widget.size,
+        letterSpacing: 0,
+      );
+      int length = 0;
+      // Keep the paragraph origin fixed when crossing an eight-ayah block.
+      // Extend the lookahead before the reader can reach its bottom.
+      windowStart ??= math.max(widget.verses.first.id, id - 2);
+      if (id < windowStart!) windowStart = id;
+      if (id + 5 >= windowEnd) windowEnd = id + 14;
+      final review = widget.onPractice != null;
+      ranges.clear();
+      final scoredVerses = review
+          ? widget.scores.keys.map((p) => p.$1).toSet()
+          : const <int>{};
+      for (final v in widget.verses) {
+        if (review
+            ? v.id != id && !scoredVerses.contains(v.id)
+            : v.id < windowStart! || v.id > windowEnd) {
+          continue;
+        }
+        final line = v.text(2);
+        final parts = <TextSpan>[];
+        final active = v.id == id;
+        final graded = widget.continuous;
+        if (graded) {
+          final base = widget.mushaf ? length : 0;
+          final offsets = review
+              ? null
+              : ranges.putIfAbsent(widget.mushaf ? 0 : v.id, () => []);
+          int pos = 0, index = 0;
+          for (final token in RegExp(r'[^\s،,.؟!]+').allMatches(line)) {
+            if (speechKey(token[0]!).isEmpty) continue;
+            offsets?.add((base + token.start, base + token.end, (v.id, index)));
+            final here = active && widget.word == index;
+            final score = widget.scores[(v.id, index)];
+            if (here) offset = (widget.mushaf ? length : 0) + token.start;
+            if ((here && !review) || score != null) {
+              parts.addAll(
+                readingSpans(widget.font, line.substring(pos, token.start)),
+              );
+              final band = score == null ? null : matchBand(score);
+              final point = (v.id, index);
+              final word = token[0]!;
+              final actionable = review && score != null && score < 85;
+              final tap = actionable
+                  ? (taps.putIfAbsent(point, () => TapGestureRecognizer())
+                      ..onTap = () => widget.onPractice?.call(point, word))
+                  : null;
+              parts.add(
+                TextSpan(
+                  style: TextStyle(
+                    color: band?.text ?? Colors.white,
+                    backgroundColor: band?.fill ?? const Color(0xff295b86),
+                    fontFamily: readingFont(widget.font, word),
+                    decoration: (review ? actionable : here && band != null)
+                        ? TextDecoration.underline
+                        : null,
+                    decorationColor: band?.text,
+                  ),
+                  text: word,
+                  recognizer: tap,
+                ),
+              );
+              pos = token.end;
+            }
+            index++;
+          }
+          parts.addAll(readingSpans(widget.font, line.substring(pos)));
+        } else if (active) {
+          final tokens = RegExp(r'[^\s،,.؟!]+')
+              .allMatches(line)
+              .where((m) => speechKey(m[0]!).isNotEmpty)
+              .toList();
+          final index = widget.word.clamp(0, tokens.length - 1);
+          final match = tokens[index];
+          offset = (widget.mushaf ? length : 0) + match.start;
+          final start = tokens[index ~/ 8 * 8].start;
+          final end =
+              tokens[math.min(index ~/ 8 * 8 + 7, tokens.length - 1)].end;
+          TextSpan run(int a, int b, Color color, Color background) => TextSpan(
+            style: TextStyle(color: color, backgroundColor: background),
+            children: readingSpans(widget.font, line.substring(a, b)),
+          );
+          final tint = widget.continuous
+              ? Colors.transparent
+              : const Color(0xffe0f1e9);
+          parts.addAll([
+            ...readingSpans(widget.font, line.substring(0, start)),
+            run(start, match.start, widget.continuous ? ink : pine, tint),
+            run(
+              match.start,
+              match.end,
+              widget.retry ? pine : Colors.white,
+              widget.retry ? gold : pine,
+            ),
+            run(match.end, end, widget.continuous ? ink : pine, tint),
+            ...readingSpans(widget.font, line.substring(end)),
+          ]);
+        }
+        parts.addAll(
+          _ayahSpans(
+            v,
+            (active || graded) ? '' : line,
+            widget.font,
+            widget.size,
+          ),
+        );
+        if (widget.mushaf) {
+          spans.addAll(parts);
+          spans.add(const TextSpan(text: ' '));
+          length += parts.fold<int>(
+            1,
+            (n, span) =>
+                n + span.toPlainText(includeSemanticsLabels: false).length,
+          );
+        } else {
+          rows.add(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  reference(v.id),
+                  style: const TextStyle(
+                    color: pine,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text.rich(
+                  TextSpan(children: parts),
+                  key: active
+                      ? activeText
+                      : paragraphs.putIfAbsent(v.id, () => GlobalKey()),
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                  style: style,
+                ),
+                for (final lang in [0, 1])
+                  if (widget.translation == lang || widget.translation == 3)
+                    Text(
+                      v.text(lang).split('\n\n').first,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.62,
+                        color: muted,
+                      ),
+                    ),
+                const Divider(height: 28),
+              ],
+            ),
+          );
+        }
+      }
+      if (widget.mushaf) {
+        rows.add(
+          Text.rich(
+            TextSpan(children: spans),
+            key: activeText,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.justify,
+            style: style,
+          ),
+        );
+      }
+      return ColoredBox(
+        color: const Color(0xfffffdf7),
+        child: SingleChildScrollView(
+          key: const ValueKey('live-page'),
+          controller: scroll,
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ),
+      );
+    },
+  );
+}

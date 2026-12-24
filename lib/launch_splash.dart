@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'localized_content.dart';
+
 class LaunchSplash extends StatefulWidget {
   const LaunchSplash({super.key, required this.child});
 
@@ -54,7 +56,12 @@ class _LaunchSplashState extends State<LaunchSplash> {
     child: ColoredBox(
       color: const Color(0xff002a13),
       child: SafeArea(
-        child: Center(
+        child: FractionallySizedBox(
+          alignment: Alignment.topCenter,
+          heightFactor:
+              MediaQuery.orientationOf(context) == Orientation.portrait
+              ? 0.5
+              : 1,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Column(
@@ -72,9 +79,9 @@ class _LaunchSplashState extends State<LaunchSplash> {
                     decoration: TextDecoration.none,
                   ),
                 ),
-                const Text(
-                  'Peace be upon you',
-                  style: TextStyle(
+                Text(
+                  interfaceStrings(context, 0).studyPeaceBeUponYou,
+                  style: const TextStyle(
                     color: Color(0xfffff7e4),
                     fontSize: 17,
                     fontWeight: FontWeight.w400,

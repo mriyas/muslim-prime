@@ -93,11 +93,7 @@ class _ShelvesState extends State<_Shelves> {
       }
     } catch (_) {
       if (mounted && token == request) {
-        error = h.t(
-          'Library unavailable. Try again.',
-          'ശേഖരം ലഭ്യമല്ല. വീണ്ടും ശ്രമിക്കുക.',
-          'المكتبة غير متاحة. حاول مجددًا.',
-        );
+        error = h.strings.shelvesLibraryUnavailableTryAgain;
       }
     } finally {
       if (mounted && token == request) setState(() => busy = false);
@@ -110,7 +106,7 @@ class _ShelvesState extends State<_Shelves> {
   }
 
   Widget sheet(Passage p) {
-    final t = h.t;
+    final strings = h.strings;
     Widget edition(String name, String value, int l, {bool expanded = false}) =>
         ExpansionTile(
           key: ValueKey('${p.id}-$name'),
@@ -172,9 +168,7 @@ class _ShelvesState extends State<_Shelves> {
                 TextButton.icon(
                   onPressed: () => h.askVerse(p.id),
                   icon: const Icon(Icons.auto_awesome),
-                  label: Text(
-                    t('Ask about ayah', 'ആയത്ത് ചോദിക്കുക', 'اسأل عن الآية'),
-                  ),
+                  label: Text(strings.coachAskAboutAyah),
                 ),
               ],
             ),
@@ -220,7 +214,7 @@ class _ShelvesState extends State<_Shelves> {
 
   @override
   Widget build(BuildContext context) {
-    final t = h.t;
+    final strings = h.strings;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
@@ -228,16 +222,8 @@ class _ShelvesState extends State<_Shelves> {
           h.libraryTitle,
           hadith ? 'HadeethEnc' : 'Al-Mukhtasar',
           hadith
-              ? t(
-                  '3,213 reports · Arabic originals with available translations and explanations',
-                  '3,213 ഹദീസുകൾ · ലഭ്യമായ വിവർത്തനങ്ങളും വിശദീകരണങ്ങളും',
-                  '٣٢١٣ حديثًا مع الشروح المتاحة',
-                )
-              : t(
-                  '6,236 ayahs · Compare Arabic tafsir, Malayalam commentary and annotated English translation.',
-                  '6,236 ആയത്തുകൾ · അറബി, മലയാളം തഫ്സീറും ഇംഗ്ലീഷ് വിവർത്തനവും.',
-                  '٦٢٣٦ آية · قارن المختصر والميسر والترجمات.',
-                ),
+              ? strings.shelves3213ReportsArabicOriginalsWithAvailable
+              : strings.shelves6236AyahsCompareArabicTafsirMalayalam,
           emblem: Icons.local_library_outlined,
         ),
         gap,
@@ -246,11 +232,7 @@ class _ShelvesState extends State<_Shelves> {
           children: [
             for (final mode in [false, true])
               ChoiceChip(
-                label: Text(
-                  mode
-                      ? t('Hadith', 'ഹദീസ്', 'الحديث')
-                      : t('Tafsir', 'തഫ്സീർ', 'التفسير'),
-                ),
+                label: Text(mode ? strings.hadith : strings.shelvesTafsir),
                 selected: mode == hadith,
                 onSelected: (_) {
                   if (hadith == mode) return;
@@ -270,16 +252,8 @@ class _ShelvesState extends State<_Shelves> {
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             labelText: hadith
-                ? t(
-                    'Report ID or keyword',
-                    'ഹദീസ് നമ്പർ അല്ലെങ്കിൽ വാക്ക്',
-                    'رقم الحديث أو كلمة',
-                  )
-                : t(
-                    'Ayah or keyword',
-                    'ആയത്ത് അല്ലെങ്കിൽ വാക്ക്',
-                    'آية أو كلمة',
-                  ),
+                ? strings.shelvesReportIdOrKeyword
+                : strings.shelvesAyahOrKeyword,
             suffixIcon: IconButton(
               icon: const Icon(Icons.search),
               onPressed: () {
@@ -295,28 +269,16 @@ class _ShelvesState extends State<_Shelves> {
         else if (error != null)
           Text(error!)
         else if (rows.isEmpty)
-          h.text(
-            t(
-              'No match. Try another word.',
-              'മറ്റൊരു വാക്ക് പരീക്ഷിക്കുക.',
-              'لا نتائج. جرّب كلمة أخرى.',
-            ),
-          )
+          h.text(strings.shelvesNoMatchTryAnotherWord)
         else if (rows.length == 1)
           sheet(rows.single)
         else ...[
-          h.hint(
-            t(
-              'Showing up to 40 matches. Open a source to study it.',
-              'ആദ്യ 40 ഫലങ്ങൾ വരെ. വായിക്കാൻ തിരഞ്ഞെടുക്കുക.',
-              'حتى ٤٠ نتيجة. اختر مصدرًا للقراءة.',
-            ),
-          ),
+          h.hint(strings.shelvesShowingUpTo40MatchesOpenA),
           for (final p in rows) ...[
             gap,
             h.home.panel(
               ListTile(
-                title: Text(p.label),
+                title: Text(strings.sourceLabel(p)),
                 subtitle: Text(
                   p.text(h.lang).isEmpty ? p.text(2) : p.text(h.lang),
                   maxLines: 2,
@@ -328,7 +290,7 @@ class _ShelvesState extends State<_Shelves> {
                     h.library(p.id);
                   } else {
                     h.home.page(
-                      p.label,
+                      strings.sourceLabel(p),
                       (_) => ListView(
                         padding: const EdgeInsets.all(16),
                         children: [sheet(p)],

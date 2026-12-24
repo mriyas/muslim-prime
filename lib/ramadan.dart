@@ -26,12 +26,8 @@ extension _SeasonLink on _DailyState {
     final times = active ? fastTimes(schedule, now) : null;
     final label = active ? strings.ramadanMode : seasonTitle;
     final detail = times == null
-        ? t(
-            'Ramadan · Zakat · Charity',
-            'റമദാൻ · സകാത്ത് · ദാനം',
-            'رمضان · الزكاة · الصدقة',
-          )
-        : '${t("Fajr", "സുബ്ഹ്", "الفجر")}  ${clockTime(times.$1)}   ·   ${t("Iftar", "ഇഫ്താർ", "الإفطار")}  ${clockTime(times.$2)}';
+        ? strings.ramadanRamadanZakatCharity
+        : '${strings.ramadanFajr}  ${clockTime(times.$1)}   ·   ${strings.ramadanIftar}  ${clockTime(times.$2)}';
     final content = Padding(
       padding: const EdgeInsets.all(17),
       child: Row(
@@ -97,7 +93,7 @@ class _Season extends StatefulWidget {
 class _SeasonState extends State<_Season> {
   SharedPreferences get p => widget.prefs;
   _DailyState get home => widget.host;
-  String t(String en, String ml, String ar) => home.t(en, ml, ar);
+  AppLocalizations get strings => home.strings;
   int tab = 0;
   late int mode = p.getInt('ramadan.mode') ?? 0;
   late String currency = p.getString('giving.unit') ?? 'AED';
@@ -112,15 +108,11 @@ class _SeasonState extends State<_Season> {
       .map((e) => Gift.fromJson(jsonDecode(e)))
       .toList();
   DateTime get day => chosen ?? dayPlus(now, 0);
-  String get save => t('Save', 'സൂക്ഷിക്കുക', 'حفظ');
-  String get fasting => t('Fasting', 'നോമ്പ്', 'الصيام');
-  String get zakat => t('Zakat', 'സകാത്ത്', 'الزكاة');
-  String get charity => t('Charity', 'ദാനം', 'الصدقة');
-  String get invalid => t(
-    'Use digits and up to two decimals',
-    'രണ്ട് ദശാംശം വരെ നൽകുക',
-    'أدخل رقما بمنزلتين عشريتين كحد أقصى',
-  );
+  String get save => strings.growthSave;
+  String get fasting => strings.ramadanFasting;
+  String get zakat => strings.ramadanZakat;
+  String get charity => strings.ramadanCharity;
+  String get invalid => strings.ramadanUseDigitsAndUpToTwoDecimals;
   String date(DateTime d) =>
       MaterialLocalizations.of(context).formatMediumDate(d);
   @override
@@ -240,10 +232,10 @@ class _SeasonState extends State<_Season> {
     lastDate: DateTime.now(),
   );
   List<String> get states => [
-    t('Fasted', 'നോറ്റു', 'صمت'),
-    t('Make-up fast', 'ഖദാ നോമ്പ്', 'صيام قضاء'),
-    t('To make up', 'വീട്ടാനുണ്ട്', 'للقضاء'),
-    t('Exempt', 'ഒഴിവ്', 'معذور'),
+    strings.ramadanFasted,
+    strings.ramadanMakeUpFast,
+    strings.ramadanToMakeUp,
+    strings.ramadanExempt,
   ];
   String fastKey(DateTime d) => 'fast.${_day(d)}';
   void choose(DateTime d) =>
@@ -251,16 +243,17 @@ class _SeasonState extends State<_Season> {
   Widget timeline() {
     final times = fastTimes(home.schedule, day);
     final active = ramadanMode(mode, day, home.adjustment);
-    final title = hijri(day, home.adjustment, home.lang);
+    final title = hijri(
+      day,
+      home.adjustment,
+      home.lang,
+      months: strings.hijriMonths,
+    );
     if (times == null) {
       return hero(
-        active ? t('Ramadan mode', 'റമദാൻ മോഡ്', 'وضع رمضان') : fasting,
+        active ? strings.ramadanMode : fasting,
         title,
-        t(
-          'Use your local prayer settings for Fajr and Iftar.',
-          'സുബ്ഹും ഇഫ്താറും കാണാൻ സ്ഥലം നൽകൂ.',
-          'اضبط الموقع لعرض الفجر والإفطار.',
-        ),
+        strings.ramadanUseYourLocalPrayerSettingsForFajr,
         extra: FilledButton.tonalIcon(
           onPressed: () async {
             await home.configure();
@@ -282,9 +275,7 @@ class _SeasonState extends State<_Season> {
         ? end
         : tomorrow;
     final left = event?.difference(now);
-    final next = event == end
-        ? t('Iftar in', 'ഇഫ്താറിന്', 'الإفطار بعد')
-        : t('Fajr in', 'സുബ്ഹിന്', 'الفجر بعد');
+    final next = event == end ? strings.ramadanIftarIn : strings.ramadanFajrIn;
     final minutes = left == null ? 0 : (left.inMilliseconds / 60000).ceil();
     final progress = (now.difference(start).inSeconds / length.inSeconds).clamp(
       0.0,
@@ -295,7 +286,7 @@ class _SeasonState extends State<_Season> {
       left == null
           ? '${length.inHours}h ${length.inMinutes % 60}m'
           : '$next  ${two(minutes ~/ 60)}:${two(minutes % 60)}',
-      '${t("Fajr", "സുബ്ഹ്", "الفجر")}  ${clockTime(start)}    ·    ${t("Iftar", "ഇഫ്താർ", "الإفطار")}  ${clockTime(end)}',
+      '${strings.ramadanFajr}  ${clockTime(start)}    ·    ${strings.ramadanIftar}  ${clockTime(end)}',
       extra: LinearProgressIndicator(
         value: progress,
         minHeight: 6,
@@ -319,25 +310,21 @@ class _SeasonState extends State<_Season> {
             heightFactor: .77,
             child: Column(
               children: [
-                Text(
-                  t('Next 30 days', 'അടുത്ത 30 ദിവസം', 'الثلاثون يوما القادمة'),
-                  style: titleStyle,
-                ),
+                Text(strings.ramadanNext30Days, style: titleStyle),
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: hint('${home.method}  ·  ${now.timeZoneName}'),
+                  child: hint(
+                    '${strings.contentLabel(home.method)}  ·  ${now.timeZoneName}',
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     children: [
-                      Expanded(
-                        flex: 2,
-                        child: Text(t('Date', 'തീയതി', 'التاريخ')),
-                      ),
+                      Expanded(flex: 2, child: Text(strings.ramadanDate)),
                       for (final label in [
-                        t('Fajr', 'സുബ്ഹ്', 'الفجر'),
-                        t('Iftar', 'ഇഫ്താർ', 'الإفطار'),
+                        strings.ramadanFajr,
+                        strings.ramadanIftar,
                       ])
                         Expanded(
                           child: Text(label, textAlign: TextAlign.center),
@@ -384,7 +371,12 @@ class _SeasonState extends State<_Season> {
                                     ),
                                   ),
                                   Text(
-                                    hijri(d, home.adjustment, home.lang),
+                                    hijri(
+                                      d,
+                                      home.adjustment,
+                                      home.lang,
+                                      months: strings.hijriMonths,
+                                    ),
                                     style: TextStyle(
                                       color: i == 0 ? gold : muted,
                                       fontSize: 12,
@@ -446,16 +438,10 @@ class _SeasonState extends State<_Season> {
                 child: Icon(Icons.date_range_rounded, size: 20),
               ),
               title: Text(
-                t('Fasting timetable', 'നോമ്പ് സമയക്രമം', 'جدول الصيام'),
+                strings.ramadanFastingTimetable,
                 style: const TextStyle(color: ink, fontWeight: FontWeight.w700),
               ),
-              subtitle: Text(
-                t(
-                  'Suhoor ends at Fajr · Iftar at Maghrib',
-                  'അത്താഴം സുബ്ഹ് വരെ · ഇഫ്താർ മഗ്‌രിബിന്',
-                  'نهاية السحور عند الفجر والإفطار عند المغرب',
-                ),
-              ),
+              subtitle: Text(strings.ramadanSuhoorEndsAtFajrIftarAtMaghrib),
               trailing: const Icon(Icons.chevron_right),
               onTap: showTimes,
             ),
@@ -463,14 +449,14 @@ class _SeasonState extends State<_Season> {
         ),
 
       card([
-        Text(t('Ramadan mode', 'റമദാൻ മോഡ്', 'وضع رمضان'), style: titleStyle),
+        Text(strings.ramadanMode, style: titleStyle),
         Wrap(
           spacing: 6,
           children: [
             for (final (i, name) in [
-              t('Auto', 'സ്വയം', 'تلقائي'),
-              t('On', 'ഓൺ', 'تشغيل'),
-              t('Off', 'ഓഫ്', 'إيقاف'),
+              strings.ramadanAuto,
+              strings.ramadanOn,
+              strings.ramadanOff,
             ].indexed)
               ChoiceChip(
                 label: Text(name),
@@ -485,20 +471,14 @@ class _SeasonState extends State<_Season> {
               ),
           ],
         ),
-        hint(
-          t(
-            'Auto uses your adjusted Hijri calendar. Ramadan mode brings fasting times to the top of Today.',
-            'ഹിജ്‌റി കലണ്ടർ അനുസരിച്ച് റമദാനിൽ നോമ്പ് സമയം മുകളിൽ കാണിക്കും.',
-            'يعتمد الوضع التلقائي على التقويم الهجري المعدل ويعرض أوقات الصيام أعلى صفحة اليوم.',
-          ),
-        ),
+        hint(strings.ramadanAutoUsesYourAdjustedHijriCalendarRamadan),
       ]),
       card([
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(t('Fast log', 'നോമ്പ് രേഖ', 'سجل الصوم'), style: titleStyle),
+            Text(strings.ramadanFastLog, style: titleStyle),
             TextButton.icon(
               onPressed: () async {
                 final d = await pick(day);
@@ -512,7 +492,7 @@ class _SeasonState extends State<_Season> {
         if (chosen != null)
           TextButton(
             onPressed: () => choose(now),
-            child: Text(t('Back to today', 'ഇന്നിലേക്ക്', 'العودة لليوم')),
+            child: Text(strings.ramadanBackToToday),
           ),
         Wrap(
           spacing: 6,
@@ -535,17 +515,17 @@ class _SeasonState extends State<_Season> {
         ),
         const Divider(height: 24),
         Text(
-          '${t("Fasts this Hijri month", "ഈ ഹിജ്‌റി മാസത്തിലെ നോമ്പുകൾ", "صيام الشهر الهجري")}  ·  $count',
+          '${strings.ramadanFastsThisHijriMonth}  ·  $count',
           style: const TextStyle(fontWeight: FontWeight.bold, color: ink),
         ),
         hint('${states[2]}  $due   ·   ${states[1]}  $made'),
         hint(
-          '${t('All records · Outstanding from log', 'ആകെ ബാക്കി', 'المتبقي من السجل')}  ${math.max(0, due - made)}',
+          '${strings.ramadanAllRecordsOutstandingFromLog}  ${math.max(0, due - made)}',
         ),
       ]),
       if (records.isNotEmpty)
         card([
-          Text(t('History', 'മുൻ രേഖകൾ', 'السجل'), style: titleStyle),
+          Text(strings.ramadanHistory, style: titleStyle),
           for (final k in records.take(historyLimit))
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -559,7 +539,7 @@ class _SeasonState extends State<_Season> {
           if (historyLimit < records.length)
             TextButton(
               onPressed: () => setState(() => historyLimit += 20),
-              child: Text(t('More days', 'കൂടുതൽ', 'المزيد')),
+              child: Text(strings.ramadanMoreDays),
             ),
         ]),
     ];
@@ -593,11 +573,7 @@ class _SeasonState extends State<_Season> {
         final n = parseMoney(s ?? '');
         if (n == null) return invalid;
         if (requiredValue && n == 0) {
-          return t(
-            'Enter a positive value',
-            'പൂജ്യത്തിൽ കൂടുതൽ നൽകുക',
-            'أدخل مبلغا موجبا',
-          );
+          return strings.ramadanEnterAPositiveValue;
         }
         return null;
       },
@@ -662,34 +638,24 @@ class _SeasonState extends State<_Season> {
     final result = estimate;
     return [
       hero(
-        t(
-          'Annual Zakat estimate',
-          'വാർഷിക സകാത്ത് കണക്ക്',
-          'تقدير الزكاة السنوية',
-        ),
+        strings.ramadanAnnualZakatEstimate,
         result == null
             ? '2.5%'
             : result.net >= result.nisab && !result.yearComplete
             ? '—'
             : '$currency ${money(result.estimate)}',
         result == null
-            ? t(
-                'Based on net eligible wealth after one lunar year.',
-                'ഒരു ചാന്ദ്രവർഷം പൂർത്തിയായ സകാത്തിന് ബാധകമായ ആസ്തി.',
-                'على صافي المال الزكوي بعد مرور حول هجري.',
-              )
-            : '${t("Net wealth", "ആകെ ആസ്തി", "صافي المال")}  $currency ${money(result.net)}\n${result.net < result.nisab
-                  ? t("Below nisab", "നിസാബിൽ താഴെ", "أقل من النصاب")
+            ? strings.ramadanBasedOnNetEligibleWealthAfterOne
+            : '${strings.ramadanNetWealth}  $currency ${money(result.net)}\n${result.net < result.nisab
+                  ? strings.ramadanBelowNisab
                   : !result.yearComplete
-                  ? t("Lunar year not confirmed", "ചാന്ദ്രവർഷം സ്ഥിരീകരിച്ചിട്ടില്ല", "لم يتم تأكيد مرور الحول")
-                  : t("At or above nisab", "നിസാബ് എത്തി", "بلغ النصاب")}',
+                  ? strings.ramadanLunarYearNotConfirmed
+                  : strings.ramadanAtOrAboveNisab}',
         extra: result != null && result.estimate > 0
             ? FilledButton.tonalIcon(
                 onPressed: () => giftEditor(zakatDue: result.estimate),
                 icon: const Icon(Icons.receipt_long_outlined),
-                label: Text(
-                  t('Record a payment', 'അടച്ചത് രേഖപ്പെടുത്തുക', 'تسجيل دفعة'),
-                ),
+                label: Text(strings.ramadanRecordAPayment),
               )
             : null,
       ),
@@ -699,31 +665,18 @@ class _SeasonState extends State<_Season> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  t('Your assets', 'ആസ്തികൾ', 'أموالك'),
-                  style: titleStyle,
-                ),
+                child: Text(strings.ramadanYourAssets, style: titleStyle),
               ),
               currencyPicker(),
             ],
           ),
-          hint(
-            t(
-              'Use one currency. Changing it clears this form.',
-              'ഒരേ കറൻസി ഉപയോഗിക്കുക. മാറ്റിയാൽ ഫോമിലെ തുകകൾ മായും.',
-              'استخدم عملة واحدة. تغيير العملة يمسح الحقول.',
-            ),
-          ),
+          hint(strings.ramadanUseOneCurrencyChangingItClearsThis),
           for (final (i, label) in [
-            t('Cash & savings', 'പണം, സമ്പാദ്യം', 'النقد والمدخرات'),
-            t(
-              'Gold & silver value',
-              'സ്വർണം, വെള്ളി മൂല്യം',
-              'قيمة الذهب والفضة',
-            ),
-            t('Other eligible assets', 'മറ്റ് ആസ്തികൾ', 'أموال زكوية أخرى'),
-            t('Deductible debts', 'കുറയ്ക്കാവുന്ന കടം', 'الديون القابلة للخصم'),
-            t('Current nisab value', 'നിലവിലെ നിസാബ്', 'قيمة النصاب الحالية'),
+            strings.ramadanCashSavings,
+            strings.ramadanGoldSilverValue,
+            strings.ramadanOtherEligibleAssets,
+            strings.ramadanDeductibleDebts,
+            strings.ramadanCurrentNisabValue,
           ].indexed)
             amountField(
               fields[i],
@@ -734,13 +687,7 @@ class _SeasonState extends State<_Season> {
               },
             ),
           const SizedBox(height: 9),
-          hint(
-            t(
-              'Enter the current local gold or silver threshold in money. Confirm which assets, debts and threshold apply with a scholar.',
-              'പ്രാദേശിക സ്വർണ അല്ലെങ്കിൽ വെള്ളി നിസാബ് തുകയായി നൽകുക. ബാധകമായ ആസ്തിയും കടവും പണ്ഡിതനോട് ചോദിക്കുക.',
-              'أدخل القيمة المحلية لنصاب الذهب أو الفضة. راجع عالما لتحديد النصاب والأصول والديون.',
-            ),
-          ),
+          hint(strings.ramadanEnterTheCurrentLocalGoldOrSilver),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -749,20 +696,12 @@ class _SeasonState extends State<_Season> {
               year = v!;
               estimate = null;
             }),
-            title: Text(
-              t(
-                'One lunar year has passed since reaching nisab',
-                'നിസാബ് എത്തിയിട്ട് ഒരു ചാന്ദ്രവർഷം കഴിഞ്ഞു',
-                'مر حول هجري على بلوغ النصاب',
-              ),
-            ),
+            title: Text(strings.ramadanOneLunarYearHasPassedSinceReaching),
           ),
           FilledButton.icon(
             onPressed: calculate,
             icon: const Icon(Icons.calculate_outlined),
-            label: Text(
-              t('Calculate Zakat', 'സകാത്ത് കണക്കാക്കുക', 'احسب الزكاة'),
-            ),
+            label: Text(strings.ramadanCalculateZakat),
           ),
           TextButton(
             onPressed: () {
@@ -775,28 +714,21 @@ class _SeasonState extends State<_Season> {
                 year = false;
               });
             },
-            child: Text(t('Clear form', 'മായ്ക്കുക', 'مسح الحقول')),
+            child: Text(strings.ramadanClearForm),
           ),
-          hint(
-            t(
-              'Estimate only · No amounts saved unless you record a payment.',
-              'ഏകദേശ കണക്ക് മാത്രം. രേഖപ്പെടുത്തിയ തുകകൾ മാത്രം സൂക്ഷിക്കും.',
-              'تقدير فقط. تحفظ الدفعات المسجلة فقط.',
-            ),
-          ),
+          hint(strings.ramadanEstimateOnlyNoAmountsSavedUnlessYou),
         ]),
       ),
     ];
   }
 
   List<String> get types => [
-    t('Sadaqah', 'സ്വദഖ', 'صدقة'),
+    strings.ramadanSadaqah,
     zakat,
-    t('Zakat al-Fitr', 'ഫിത്വർ സകാത്ത്', 'زكاة الفطر'),
-    t('Other', 'മറ്റുള്ളവ', 'أخرى'),
+    strings.ramadanZakatAlFitr,
+    strings.ramadanOther,
   ];
-  String get record =>
-      t('Record donation', 'ദാനം രേഖപ്പെടുത്തുക', 'تسجيل تبرع');
+  String get record => strings.ramadanRecordDonation;
   Future<void> giftEditor({Gift? old, int? zakatDue}) async {
     final key = GlobalKey<FormState>();
     var amount = old != null
@@ -820,16 +752,10 @@ class _SeasonState extends State<_Season> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  hint(
-                    t(
-                      'For donations already made. No money is transferred.',
-                      'നൽകിയ ദാനങ്ങളുടെ രേഖ മാത്രം. പണം അയയ്ക്കില്ല.',
-                      'لتسجيل تبرعات سابقة فقط. لا يتم تحويل المال.',
-                    ),
-                  ),
+                  hint(strings.ramadanForDonationsAlreadyMadeNoMoneyIs),
                   amountField(
                     null,
-                    t('Amount', 'തുക', 'المبلغ'),
+                    strings.ramadanAmount,
                     requiredValue: true,
                     initial: amount,
                     edit: (v) => amount = v,
@@ -856,11 +782,7 @@ class _SeasonState extends State<_Season> {
                     maxLength: 100,
                     onChanged: (s) => note = s,
                     decoration: InputDecoration(
-                      labelText: t(
-                        'Note (optional)',
-                        'കുറിപ്പ്',
-                        'ملاحظة اختيارية',
-                      ),
+                      labelText: strings.ramadanNoteOptional,
                     ),
                   ),
                 ],
@@ -913,7 +835,7 @@ class _SeasonState extends State<_Season> {
           ..addAll(next);
       });
     } else {
-      home.message(t('Could not save', 'സൂക്ഷിക്കാനായില്ല', 'تعذر الحفظ'));
+      home.message(strings.ramadanCouldNotSave);
     }
   }
 
@@ -921,13 +843,13 @@ class _SeasonState extends State<_Season> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(t('Delete this record?', 'രേഖ മായ്ക്കണോ?', 'حذف السجل؟')),
+        title: Text(strings.ramadanDeleteThisRecord),
         content: Text('${types[gift.kind]} · $currency ${money(gift.amount)}'),
         actions: [
           const CloseButton(),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: Text(t('Delete', 'മായ്ക്കുക', 'حذف')),
+            child: Text(strings.ramadanDelete),
           ),
         ],
       ),
@@ -943,9 +865,9 @@ class _SeasonState extends State<_Season> {
     final month = _day(now).substring(0, 7);
     return [
       hero(
-        t('Given this month', 'ഈ മാസം നൽകിയ തുക', 'تبرعات هذا الشهر'),
+        strings.ramadanGivenThisMonth,
         '$currency ${money(total(rows.where((g) => g.date.startsWith(month))))}',
-        '${t("All time", "ആകെ", "الإجمالي")}  ·  $currency ${money(total(rows))}',
+        '${strings.ramadanAllTime}  ·  $currency ${money(total(rows))}',
         extra: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: gold,
@@ -960,23 +882,14 @@ class _SeasonState extends State<_Season> {
         Row(
           children: [
             Expanded(
-              child: Text(
-                t('Giving history', 'ദാനങ്ങളുടെ പട്ടിക', 'سجل العطاء'),
-                style: titleStyle,
-              ),
+              child: Text(strings.ramadanGivingHistory, style: titleStyle),
             ),
             currencyPicker(),
           ],
         ),
         gap,
         if (rows.isEmpty)
-          hint(
-            t(
-              'No donations recorded in this currency.',
-              'ഈ കറൻസിയിൽ ദാനം രേഖപ്പെടുത്തിയിട്ടില്ല.',
-              'لا تبرعات مسجلة بهذه العملة.',
-            ),
-          ),
+          hint(strings.ramadanNoDonationsRecordedInThisCurrency),
         if (rows.isNotEmpty) ...[
           for (final (i, name) in types.indexed)
             if (rows.any((g) => g.kind == i))
@@ -1008,20 +921,14 @@ class _SeasonState extends State<_Season> {
               ),
               onTap: () => giftEditor(old: g),
               trailing: IconButton(
-                tooltip: t('Delete', 'മായ്ക്കുക', 'حذف'),
+                tooltip: strings.ramadanDelete,
                 onPressed: () => removeGift(g),
                 icon: const Icon(Icons.delete_outline, size: 20),
               ),
             ),
         ],
       ]),
-      hint(
-        t(
-          'Local records only. Tap a donation to edit. Totals are separate for each currency.',
-          'ഫോണിൽ സൂക്ഷിക്കുന്നു. മാറ്റാൻ രേഖയിൽ അമർത്തുക. ഓരോ കറൻസിക്കും വേറെ കണക്ക്.',
-          'سجل محلي فقط. اضغط للتعديل. لكل عملة مجموع منفصل.',
-        ),
-      ),
+      hint(strings.ramadanLocalRecordsOnlyTapADonationTo),
     ];
   }
 

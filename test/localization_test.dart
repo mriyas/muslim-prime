@@ -77,7 +77,7 @@ void main() {
     for (final l in [AppLanguage.urdu, AppLanguage.indonesian]) {
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('${l.label} · Preview').last);
+      await tester.tap(find.text(l.label).last);
       await tester.pumpAndSettle();
       expect(find.text(l.strings.today), findsOneWidget);
       expect(

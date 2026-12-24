@@ -14,6 +14,8 @@ import 'arabic_font.dart';
 import 'corpus.dart';
 import 'daily.dart' show gold, gap, titleStyle, muted;
 import 'fbank.dart';
+import 'l10n/generated/app_localizations.dart';
+import 'localized_content.dart';
 import 'main.dart' show pine;
 import 'ornament.dart';
 import 'phone_model.dart';
@@ -24,12 +26,6 @@ import 'voice.dart';
 
 const advisoryAr =
     'هذا المعلّم القرآني نموذج ذكاء اصطناعي قد يخطئ؛ فهو للإعانة فقط ولا يُعتمد عليه، وليس بديلاً عن معلّمٍ مُتقِنٍ مُجاز؛ لأنّ القرآن لا يُؤخذ إلا بالمشافهة.';
-const advisoryEn =
-    'This AI model may make mistakes. Use it only for practice and do not rely on it. It cannot replace a qualified, authorized teacher. The Quran is received through oral transmission (mushafahah).';
-const advisoryMl =
-    'ഈ നിർമിതബുദ്ധി മാതൃകയ്ക്ക് തെറ്റാം. ഇത് പരിശീലന സഹായം മാത്രം. ഇതിനെ ആശ്രയിക്കരുത്. ഖുർആൻ വാമൊഴിയായി നേരിട്ട് പഠിക്കേണ്ടതിനാൽ പ്രാവീണ്യവും ഇജാസത്തുമുള്ള അധ്യാപകന് പകരമല്ല ഇത്.';
-String coachTitle(int l) =>
-    ['Tajweed & pronunciation', 'തജ്‌വീദും ഉച്ചാരണവും', 'التجويد والنطق'][l];
 List _parseHafs(Uint8List data) =>
     jsonDecode(utf8.decode(gzip.decode(data))) as List;
 Future<List> _targets() async => compute(
@@ -279,7 +275,7 @@ class _CoachState extends State<Coach> {
   int get lang => widget.lang;
   late Passage current = widget.verse;
   int get id => current.id;
-  String t(String a, String b, String c) => [a, b, c][lang];
+  AppLocalizations get strings => interfaceStrings(context, lang);
   late List<String> all = spokenWords(current.text(2));
   late int part = widget.start ~/ 8;
   List<String> get words => all.skip(part * 8).take(8).toList();
@@ -314,11 +310,7 @@ class _CoachState extends State<Coach> {
       missing = !await widget.session.prepare(download: download);
     } catch (e) {
       debugPrint('Offline phoneme initialization failed: $e');
-      error = t(
-        'Could not prepare the sound model. Check storage and retry.',
-        'മോഡൽ തുറക്കാനായില്ല. സംഭരണസ്ഥലം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
-        'تعذر تجهيز النموذج. تحقق من المساحة وأعد المحاولة.',
-      );
+      error = strings.coachCouldNotPrepareTheSoundModelCheck;
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -349,11 +341,7 @@ class _CoachState extends State<Coach> {
       if (mounted && token == generation) await player.play();
     } catch (_) {
       if (mounted && token == generation) {
-        error = t(
-          'Download the surah in Quran to listen offline.',
-          'ഓഫ്‌ലൈനായി കേൾക്കാൻ സൂറ ഡൗൺലോഡ് ചെയ്യുക.',
-          'نزّل السورة للاستماع دون اتصال.',
-        );
+        error = strings.coachDownloadTheSurahInQuranToListen;
       }
     } finally {
       if (mounted && token == generation) setState(() => playing = false);
@@ -362,11 +350,7 @@ class _CoachState extends State<Coach> {
 
   bool get guided => widget.prefs.getBool('mentor.guidedCorrections') ?? false;
   bool get handsFree => widget.prefs.getBool('mentor.handsFree') ?? true;
-  String get continuousHint => t(
-    'Keep reciting across ayahs. Pause anytime.',
-    'ആയത്തുകൾ തുടർച്ചയായി ഓതാം. എപ്പോൾ വേണമെങ്കിലും നിർത്താം.',
-    'واصل التلاوة بين الآيات. يمكنك التوقف متى شئت.',
-  );
+  String get continuousHint => strings.coachKeepRecitingAcrossAyahsPauseAnytime;
   bool get continuous =>
       handsFree && (widget.prefs.getBool('mentor.continuous') ?? true);
   final prompt = WordPrompt();
@@ -435,11 +419,7 @@ class _CoachState extends State<Coach> {
           setState(() {
             busy = false;
             advancing = false;
-            error = t(
-              'Next ayah unavailable.',
-              'അടുത്ത ആയത്ത് ലഭ്യമല്ല.',
-              'الآية التالية غير متاحة.',
-            );
+            error = strings.coachNextAyahUnavailable;
           });
           return;
         }
@@ -515,11 +495,7 @@ class _CoachState extends State<Coach> {
     setState(() {
       demonstrating = false;
       if (!voiced) {
-        error = t(
-          'Voice unavailable. Repeat the highlighted word.',
-          'ശബ്ദം ലഭ്യമല്ല. വാക്ക് ഓതുക.',
-          'الصوت غير متاح. أعد الكلمة.',
-        );
+        error = strings.coachVoiceUnavailableRepeatTheHighlightedWord;
       }
     });
   }
@@ -548,11 +524,7 @@ class _CoachState extends State<Coach> {
       final allowed = await speech.invokeMethod<bool>('permission');
       if (!mounted || token != attempt) return;
       if (allowed != true) {
-        error = t(
-          'Allow microphone access to recite.',
-          'മൈക്ക് അനുമതി നൽകുക.',
-          'اسمح باستخدام الميكروفون.',
-        );
+        error = strings.coachAllowMicrophoneAccessToRecite;
         return;
       }
       if (!active(token)) return;
@@ -658,16 +630,8 @@ class _CoachState extends State<Coach> {
     } catch (e) {
       if (!mounted || token != attempt) return;
       error = e is PlatformException && e.code == 'inferPhones'
-          ? t(
-              'Model failed. Reopen practice.',
-              'പരിശീലനം വീണ്ടും തുറക്കുക.',
-              'أعد فتح التدريب.',
-            )
-          : t(
-              'No reliable match. Tap Recite to try again.',
-              'വ്യക്തമായി കേട്ടില്ല. വീണ്ടും ഓതുക.',
-              'تعذرت المطابقة. اضغط اتل للمحاولة مجددًا.',
-            );
+          ? strings.coachModelFailedReopenPractice
+          : strings.coachNoReliableMatchTapReciteToTry;
     } finally {
       if (mounted && token == attempt) {
         setState(() {
@@ -721,62 +685,30 @@ class _CoachState extends State<Coach> {
     'ۦ' => 'ـِي',
     'ۥ' => 'ـُو',
     'ا' => 'ـَا',
-    'ڇ' => 'Qalqalah',
-    'ں' => 'Ghunnah',
+    'ڇ' => strings.coachQalqalah,
+    'ں' => strings.coachGhunnah,
     '' => '—',
     _ => s,
   };
   String label(String rule) => switch (rule) {
-    'Madd' => t('Madd', 'മദ്ദ്', 'المد'),
-    'Qalqalah' => t('Qalqalah', 'ഖൽഖല', 'القلقلة'),
-    'Ghunnah' => t('Ghunnah', 'ഗുന്ന', 'الغنة'),
-    'Ikhfa' => t('Ikhfa', 'ഇഖ്ഫാ', 'الإخفاء'),
-    'Iqlab' => t('Iqlab', 'ഇഖ്‌ലാബ്', 'الإقلاب'),
-    'Izhar' => t('Izhar', 'ഇദ്ഹാർ', 'الإظهار'),
-    'Idgham' => t('Idgham', 'ഇദ്ഗാം', 'الإدغام'),
-    _ => t('Shaddah', 'ശദ്ദ്', 'الشدة'),
+    'Madd' => strings.coachMadd,
+    'Qalqalah' => strings.coachQalqalah,
+    'Ghunnah' => strings.coachGhunnah,
+    'Ikhfa' => strings.coachIkhfa,
+    'Iqlab' => strings.coachIqlab,
+    'Izhar' => strings.coachIzhar,
+    'Idgham' => strings.coachIdgham,
+    _ => strings.coachShaddah,
   };
   String feedbackTip(String rule) => switch (rule) {
-    'Madd' => t(
-      'Compare how long you hold this vowel with the reciter.',
-      'സ്വരം നീട്ടുന്ന സമയം ഖാരിയുടേതുമായി താരതമ്യം ചെയ്യുക.',
-      'قارن زمن المد بتلاوة القارئ.',
-    ),
-    'Qalqalah' => t(
-      'Listen for the release of the consonant without adding a vowel.',
-      'സ്വരം ചേർക്കാതെ അക്ഷരത്തിന്റെ പ്രതിധ്വനി ശ്രദ്ധിക്കുക.',
-      'استمع إلى القلقلة دون إضافة حركة.',
-    ),
-    'Ghunnah' => t(
-      'Listen for the sustained nasal sound.',
-      'മൂക്കിലൂടെയുള്ള ശബ്ദം ശ്രദ്ധിക്കുക.',
-      'انتبه لاستمرار صوت الغنة.',
-    ),
-    'Ikhfa' => t(
-      'Listen for the nasal transition into the next letter.',
-      'അടുത്ത അക്ഷരത്തിലേക്കുള്ള ഗുന്ന ശ്രദ്ധിക്കുക.',
-      'انتبه للغنة عند الانتقال إلى الحرف التالي.',
-    ),
-    'Iqlab' => t(
-      'Listen for the nasal meem before baa.',
-      'ബായ്ക്ക് മുമ്പുള്ള മീമിന്റെ ഗുന്ന ശ്രദ്ധിക്കുക.',
-      'استمع إلى غنة الميم قبل الباء.',
-    ),
-    'Izhar' => t(
-      'Keep the two sounds distinct.',
-      'രണ്ട് ശബ്ദങ്ങളും വ്യക്തമായി ഉച്ചരിക്കുക.',
-      'أظهر الصوتين بوضوح.',
-    ),
-    'Idgham' => t(
-      'Compare how the reciter joins the two sounds.',
-      'ഖാരി ശബ്ദങ്ങൾ ചേർക്കുന്നത് ശ്രദ്ധിക്കുക.',
-      'قارن إدغام الصوتين بتلاوة القارئ.',
-    ),
-    _ => t(
-      'Repeat the doubled consonant slowly.',
-      'ഇരട്ട അക്ഷരം പതുക്കെ ആവർത്തിക്കുക.',
-      'كرر الحرف المشدد ببطء.',
-    ),
+    'Madd' => strings.coachCompareHowLongYouHoldThisVowel,
+    'Qalqalah' => strings.coachListenForTheReleaseOfTheConsonant,
+    'Ghunnah' => strings.coachListenForTheSustainedNasalSound,
+    'Ikhfa' => strings.coachListenForTheNasalTransitionIntoThe,
+    'Iqlab' => strings.coachListenForTheNasalMeemBeforeBaa,
+    'Izhar' => strings.coachKeepTheTwoSoundsDistinct,
+    'Idgham' => strings.coachCompareHowTheReciterJoinsTheTwo,
+    _ => strings.coachRepeatTheDoubledConsonantSlowly,
   };
   Widget feedback(int i, WordGrade g) {
     final score = g.score;
@@ -797,7 +729,7 @@ class _CoachState extends State<Coach> {
             Row(
               children: [
                 Text(
-                  score == null ? t('Retry', 'വീണ്ടും', 'أعد') : '$score%',
+                  score == null ? strings.coachRetry : '$score%',
                   style: titleStyle.copyWith(color: color),
                 ),
                 const SizedBox(width: 10),
@@ -811,35 +743,17 @@ class _CoachState extends State<Coach> {
               ],
             ),
             if (score == null)
-              Text(
-                t(
-                  'Uncertain sound. Try this phrase again.',
-                  'ശബ്ദം വ്യക്തമല്ല. വീണ്ടും ഓതുക.',
-                  'الصوت غير واضح. أعد المقطع.',
-                ),
-              )
+              Text(strings.coachUncertainSoundTryThisPhraseAgain)
             else if (g.agree == 0)
-              Text(
-                t(
-                  'Word not detected. Repeat slowly.',
-                  'വാക്ക് കേട്ടില്ല. സാവധാനം ആവർത്തിക്കുക.',
-                  'لم نميز الكلمة. أعد ببطء.',
-                ),
-              )
+              Text(strings.coachWordNotDetectedRepeatSlowly)
             else
               for (final change in g.changes.toSet())
                 Text(
                   change.$1.isEmpty
-                      ? t('Extra sound · ', 'കൂടുതൽ ശബ്ദം · ', 'صوت زائد · ') +
-                            sound(change.$2)
+                      ? strings.coachExtraSound + sound(change.$2)
                       : change.$2.isEmpty
-                      ? t(
-                              'Repeat sound · ',
-                              'ആവർത്തിക്കുക · ',
-                              'كرر الصوت · ',
-                            ) +
-                            sound(change.$1)
-                      : '${t("Expected", "വേണ്ടത്", "المتوقع")}  ${sound(change.$1)}    ${t("Detected", "കേട്ടത്", "المسموع")}  ${sound(change.$2)}',
+                      ? strings.coachRepeatSound + sound(change.$1)
+                      : '${strings.coachExpected}  ${sound(change.$1)}    ${strings.coachDetected}  ${sound(change.$2)}',
                   style: TextStyle(fontSize: 17, height: 1.7, color: color),
                 ),
             if (score != null)
@@ -897,7 +811,7 @@ class _CoachState extends State<Coach> {
       children: [
         if (lang != 2)
           Text(
-            lang == 1 ? advisoryMl : advisoryEn,
+            strings.studyThisAiModelMayMakeMistakesUse,
             style: const TextStyle(height: 1.5, fontSize: 15),
           ),
         const Text(
@@ -986,11 +900,7 @@ class _CoachState extends State<Coach> {
                     if (retry != null) ...[
                       gap,
                       Text(
-                        t(
-                          'Repeat the gold word on its own',
-                          'സ്വർണ നിറത്തിലുള്ള വാക്ക് മാത്രം ആവർത്തിക്കുക',
-                          'كرّر الكلمة الذهبية وحدها',
-                        ),
+                        strings.coachRepeatTheGoldWordOnItsOwn,
                         style: const TextStyle(
                           color: gold,
                           fontWeight: FontWeight.bold,
@@ -1000,7 +910,7 @@ class _CoachState extends State<Coach> {
                     if (result != null) ...[
                       gap,
                       Text(
-                        '${t("Pronunciation", "ഉച്ചാരണം", "النطق")}  ${result.pronunciation}%   ·   ${t("Tajweed", "തജ്‌വീദ്", "التجويد")}  ${judged.isEmpty ? "—" : "${judged.where((b) => b).length}/${judged.length}"}',
+                        '${strings.coachPronunciation}  ${result.pronunciation}%   ·   ${strings.coachTajweed}  ${judged.isEmpty ? "—" : "${judged.where((b) => b).length}/${judged.length}"}',
                         style: const TextStyle(
                           color: gold,
                           fontSize: 17,
@@ -1014,24 +924,12 @@ class _CoachState extends State<Coach> {
             ),
           ),
         gap,
-        if (finished)
-          Text(
-            t(
-              'Final ayah complete',
-              'അവസാന ആയത്ത് പൂർത്തിയായി',
-              'اكتملت الآية الأخيرة',
-            ),
-            style: titleStyle,
-          ),
+        if (finished) Text(strings.coachFinalAyahComplete, style: titleStyle),
         if (!following && !busy && result == null && retry == null)
           Text(
             continuous
                 ? continuousHint
-                : t(
-                    'Listen to the ayah. Recite the displayed phrase only, then pause.',
-                    'ആയത്ത് കേട്ട ശേഷം കാണുന്ന ഭാഗം മാത്രം ഓതി നിർത്തുക.',
-                    'استمع إلى الآية ثم اتل المقطع المعروض فقط وتوقف.',
-                  ),
+                : strings.coachListenToTheAyahReciteTheDisplayed,
           ),
         if (busy) ...[
           ValueListenableBuilder<double>(
@@ -1044,42 +942,18 @@ class _CoachState extends State<Coach> {
           if (mic && continuous) VoiceMeter(lang),
           Text(
             demonstrating
-                ? t(
-                    'Mic paused · Listen to the word',
-                    'വാക്ക് കേൾക്കുക',
-                    'استمع للكلمة',
-                  )
+                ? strings.coachMicPausedListenToTheWord
                 : advancing
                 ? (retry != null
-                      ? t(
-                          'Get ready to repeat…',
-                          'ആവർത്തിക്കാൻ തയ്യാറാകൂ…',
-                          'استعد للتكرار…',
-                        )
-                      : t(
-                          'Matched · moving on…',
-                          'ശരി · അടുത്ത ഭാഗം…',
-                          'تطابق · ننتقل الآن…',
-                        ))
+                      ? strings.coachGetReadyToRepeat
+                      : strings.coachMatchedMovingOn)
                 : mic
                 ? continuous && retry == null
-                      ? t(
-                          'Listening continuously',
-                          'തുടർച്ചയായി കേൾക്കുന്നു',
-                          'استماع مستمر',
-                        )
-                      : t(
-                          'Listening · 25 s max',
-                          'കേൾക്കുന്നു · 25 സെക്കൻഡ്',
-                          'أستمع · ٢٥ ثانية',
-                        )
+                      ? strings.coachListeningContinuously
+                      : strings.coachListening25SMax
                 : ready
-                ? t('Checking sounds…', 'പരിശോധിക്കുന്നു…', 'جارٍ التحليل…')
-                : t(
-                    'Preparing offline model…',
-                    'മോഡൽ തയ്യാറാക്കുന്നു…',
-                    'تجهيز النموذج…',
-                  ),
+                ? strings.coachCheckingSounds
+                : strings.coachPreparingOfflineModel,
           ),
         ],
         if (error != null)
@@ -1088,9 +962,7 @@ class _CoachState extends State<Coach> {
           FilledButton(
             onPressed: () => prepare(download: missing),
             child: Text(
-              missing
-                  ? t('Download · 390 MB', 'ഡൗൺലോഡ് · 390 MB', 'تنزيل · 390 MB')
-                  : t('Retry', 'വീണ്ടും', 'أعد'),
+              missing ? strings.coachDownload390Mb : strings.coachRetry,
             ),
           ),
         Wrap(
@@ -1101,29 +973,19 @@ class _CoachState extends State<Coach> {
               OutlinedButton.icon(
                 onPressed: pause,
                 icon: const Icon(Icons.pause_circle_outline),
-                label: Text(
-                  t('Pause', 'താൽക്കാലികമായി നിർത്തുക', 'إيقاف مؤقت'),
-                ),
+                label: Text(strings.coachPause),
               )
             else
               OutlinedButton.icon(
                 onPressed: busy ? null : play,
                 icon: Icon(playing ? Icons.stop : Icons.headphones),
-                label: Text(
-                  playing
-                      ? t('Stop', 'നിർത്തുക', 'إيقاف')
-                      : t('Listen', 'കേൾക്കുക', 'استمع'),
-                ),
+                label: Text(playing ? strings.stop : strings.coachListen),
               ),
             if (!(continuous && mic && retry == null))
               FilledButton.icon(
                 onPressed: ready && !playing && (!busy || mic) ? assess : null,
                 icon: Icon(mic ? Icons.stop_circle : Icons.mic),
-                label: Text(
-                  mic
-                      ? t('Finish', 'നിർത്തുക', 'إنهاء')
-                      : t('Recite', 'ഓതുക', 'اتل'),
-                ),
+                label: Text(mic ? strings.coachFinish : strings.coachRecite),
               ),
           ],
         ),
@@ -1138,13 +1000,7 @@ class _CoachState extends State<Coach> {
                     report = null;
                     error = null;
                   }),
-            child: Text(
-              t(
-                'Retry full phrase',
-                'ഭാഗം മുഴുവൻ വീണ്ടും ഓതുക',
-                'أعد المقطع كاملًا',
-              ),
-            ),
+            child: Text(strings.coachRetryFullPhrase),
           ),
         if (!following) ...[
           SwitchListTile.adaptive(
@@ -1155,21 +1011,11 @@ class _CoachState extends State<Coach> {
                 : (v) => setState(() {
                     widget.prefs.setBool('mentor.handsFree', v);
                   }),
-            title: Text(
-              t(
-                'Hands-free practice',
-                'ഹാൻഡ്‌സ് ഫ്രീ പരിശീലനം',
-                'تدريب تلقائي',
-              ),
-            ),
+            title: Text(strings.coachHandsFreePractice),
             subtitle: Text(
               continuous
                   ? continuousHint
-                  : t(
-                      'Auto-listen after a match or for the highlighted word.',
-                      'ശരിയായാൽ അടുത്ത ഭാഗവും തെറ്റിയാൽ അടയാളപ്പെടുത്തിയ വാക്കും സ്വയം കേൾക്കും.',
-                      'يبدأ الاستماع تلقائيًا للمقطع التالي أو للكلمة المميزة.',
-                    ),
+                  : strings.coachAutoListenAfterAMatchOrFor,
             ),
           ),
           if (handsFree)
@@ -1182,20 +1028,8 @@ class _CoachState extends State<Coach> {
                       widget.prefs.setBool('mentor.continuous', v);
                       live = 0;
                     }),
-              title: Text(
-                t(
-                  'Continuous listening',
-                  'തുടർച്ചയായി കേൾക്കുക',
-                  'استماع مستمر',
-                ),
-              ),
-              subtitle: Text(
-                t(
-                  'Color words as you recite across ayahs.',
-                  'ഓതുമ്പോൾ വാക്കുകൾക്ക് നിറം നൽകുന്നു.',
-                  'تلوين الكلمات أثناء التلاوة بين الآيات.',
-                ),
-              ),
+              title: Text(strings.coachContinuousListening),
+              subtitle: Text(strings.coachColorWordsAsYouReciteAcrossAyahs),
             ),
           if (continuous)
             SwitchListTile.adaptive(
@@ -1206,19 +1040,9 @@ class _CoachState extends State<Coach> {
                   : (v) => setState(() {
                       widget.prefs.setBool('mentor.guidedCorrections', v);
                     }),
-              title: Text(
-                t(
-                  'Pause for spoken corrections',
-                  'തിരുത്താൻ നിർത്തുക',
-                  'توقف للتصحيح الصوتي',
-                ),
-              ),
+              title: Text(strings.coachPauseForSpokenCorrections),
               subtitle: Text(
-                t(
-                  'Recitation check only · Repeat words below 30%.',
-                  'പരിശീലനത്തിൽ മാത്രം · 30% ൽ താഴെയുള്ള വാക്കുകൾ വീണ്ടും ഓതുക.',
-                  'في مراجعة التلاوة فقط · كرّر الكلمات دون ٣٠٪.',
-                ),
+                strings.coachRecitationCheckOnlyRepeatWordsBelow30,
               ),
             ),
           if (parts > 1)
@@ -1244,22 +1068,14 @@ class _CoachState extends State<Coach> {
                             error = null;
                           }),
                     child: Text(
-                      step < 0
-                          ? t('Previous', 'മുമ്പ്', 'السابق')
-                          : t('Next', 'അടുത്തത്', 'التالي'),
+                      step < 0 ? strings.coachPrevious : strings.coachNext,
                     ),
                   ),
               ],
             ),
           gap,
           if (result != null) ...[
-            Text(
-              t(
-                'Sound match and rule matches · ↻ review · ? uncertain. Only detectable patterns are assessed.',
-                'ശബ്ദ, നിയമ പൊരുത്തം · ↻ ആവർത്തിക്കുക · ? ഉറപ്പില്ല. തിരിച്ചറിയാവുന്ന രീതികൾ മാത്രം.',
-                'تطابق الأصوات والأحكام · ↻ راجع · ؟ غير مؤكد. تُفحص الأنماط القابلة للرصد فقط.',
-              ),
-            ),
+            Text(strings.coachSoundMatchAndRuleMatchesReviewUncertain),
             gap,
             for (final (i, g) in result.words.indexed) feedback(i, g),
           ],
@@ -1267,9 +1083,7 @@ class _CoachState extends State<Coach> {
             TextButton.icon(
               onPressed: busy || playing ? null : widget.onAsk,
               icon: const Icon(Icons.auto_awesome),
-              label: Text(
-                t('Ask about ayah', 'ആയത്ത് ചോദിക്കുക', 'اسأل عن الآية'),
-              ),
+              label: Text(strings.coachAskAboutAyah),
             ),
           Text('Quran Muaalem · AI', style: titleStyle),
           gap,
@@ -1296,7 +1110,7 @@ class _CoachState extends State<Coach> {
                       );
                     }
                   },
-            child: const Text('Ebabil ONNX · QML 1.0 · Notices'),
+            child: Text('Ebabil ONNX · QML 1.0 · ${strings.studyNotices}'),
           ),
         ],
       ],
@@ -1311,15 +1125,15 @@ class _CoachState extends State<Coach> {
                 ? reference(id)
                 : following
                 ? '${reference(id)}  ·  ${part + 1}/$parts'
-                : coachTitle(lang),
+                : strings.studyTajweedPronunciation,
             style: titleStyle,
           ),
           actions: [
             if (widget.reader != null && ready)
               IconButton(
                 tooltip: following
-                    ? coachTitle(lang)
-                    : t('Reader', 'വായന', 'القراءة'),
+                    ? strings.studyTajweedPronunciation
+                    : strings.coachReader,
                 icon: Icon(following ? Icons.tune : Icons.menu_book_rounded),
                 onPressed: busy
                     ? null
@@ -1367,18 +1181,11 @@ class _CoachState extends State<Coach> {
                               ),
                               child: Text(
                                 retry != null
-                                    ? t(
-                                        'Repeat the gold word on its own',
-                                        'സ്വർണ നിറത്തിലുള്ള വാക്ക് മാത്രം ആവർത്തിക്കുക',
-                                        'كرّر الكلمة الذهبية وحدها',
-                                      )
+                                    ? strings.coachRepeatTheGoldWordOnItsOwn
                                     : continuous
                                     ? continuousHint
-                                    : t(
-                                        'Recite the shaded words, then pause.',
-                                        'നിറമുള്ള വാക്കുകൾ ഓതി നിർത്തുക.',
-                                        'اتل الكلمات المظللة ثم توقف.',
-                                      ),
+                                    : strings
+                                          .coachReciteTheShadedWordsThenPause,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: pine,
@@ -1516,24 +1323,12 @@ class VoiceMeterState extends State<VoiceMeter> {
 
   @override
   Widget build(BuildContext context) {
-    String t(String en, String ml, String ar) => [en, ml, ar][widget.lang];
+    final strings = interfaceStrings(context, widget.lang);
     final message = level < 0
-        ? t(
-            'Waiting for microphone',
-            'മൈക്കിനായി കാത്തിരിക്കുന്നു',
-            'بانتظار الميكروفون',
-          )
+        ? strings.coachWaitingForMicrophone
         : quiet >= 13
-        ? t(
-            'Mic on · Waiting for speech',
-            'മൈക്ക് ഓണാണ് · ഓതുക',
-            'الميكروفون يعمل · بانتظار التلاوة',
-          )
-        : t(
-            'Mic on · Hearing you',
-            'മൈക്ക് ഓണാണ് · കേൾക്കുന്നു',
-            'الميكروفون يعمل · أسمعك',
-          );
+        ? strings.coachMicOnWaitingForSpeech
+        : strings.coachMicOnHearingYou;
     const color = pine;
     return Row(
       children: [

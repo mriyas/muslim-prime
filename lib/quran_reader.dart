@@ -18,7 +18,7 @@ List<String> arabicWords(Passage v) {
 class _Reading extends StatefulWidget {
   final _Library library;
   final int id;
-  final bool play, practice;
+  final bool play, practice, showReview;
   final int? planner;
   final bool? mushaf;
   const _Reading(
@@ -28,6 +28,7 @@ class _Reading extends StatefulWidget {
     this.mushaf,
     this.practice,
     this.planner,
+    this.showReview,
   );
   @override
   State<_Reading> createState() => _ReadingState();
@@ -37,7 +38,7 @@ class _ReadingState extends State<_Reading> {
   late final phones = lib.widget.makeSession?.call() ?? PhoneSession();
   _Library get lib => widget.library;
   SharedPreferences get p => lib.p;
-  String t(String e, String m, String a) => lib.t(e, m, a);
+  AppLocalizations get strings => lib.strings;
   int get lang => lib.lang;
   late int current = widget.id;
   late bool mushaf = widget.practice
@@ -66,7 +67,7 @@ class _ReadingState extends State<_Reading> {
   int scrollSession = 0;
   ScrollOffsetController offsetController = ScrollOffsetController();
   late final AppLifecycleListener lifecycle;
-  String get autoLabel => t('Auto-scroll', 'ഓട്ടോ സ്ക്രോൾ', 'تمرير تلقائي');
+  String get autoLabel => strings.quranAutoScroll;
   void awake(bool on) {
     if (Platform.isAndroid) {
       const MethodChannel('prime/daily').invokeMethod<void>('reading', on);
@@ -138,7 +139,7 @@ class _ReadingState extends State<_Reading> {
     child: Row(
       children: [
         IconButton(
-          tooltip: t('Pause scrolling', 'നിർത്തുക', 'أوقف التمرير'),
+          tooltip: strings.quranPauseScrolling,
           onPressed: halt,
           icon: const Icon(Icons.pause_circle_filled, color: pine),
         ),
@@ -166,12 +167,12 @@ class _ReadingState extends State<_Reading> {
   );
   int get chapter => surah(current);
   int get page => pageOf(current);
-  String get practiceTitle => t('Memorize', 'മനഃപാഠം', 'حفظ');
-  String get studyTitle => t('Study', 'പഠനം', 'تدبر');
-  String get wordsTitle => t('Word by word', 'വാക്കർത്ഥം', 'معاني الكلمات');
-  String get markTitle => t('Bookmark', 'അടയാളം', 'حفظ الآية');
-  String get playTitle => t('Play', 'കേൾക്കുക', 'تشغيل');
-  String get pauseTitle => t('Pause', 'നിർത്തുക', 'إيقاف مؤقت');
+  String get practiceTitle => strings.quranMemorize;
+  String get studyTitle => strings.quranStudy;
+  String get wordsTitle => strings.quranWordByWord;
+  String get markTitle => strings.quranBookmark;
+  String get playTitle => strings.quranPlay;
+  String get pauseTitle => strings.quranPause;
   @override
   void initState() {
     super.initState();
@@ -193,7 +194,7 @@ class _ReadingState extends State<_Reading> {
         !widget.practice &&
         widget.planner == null) {
       liveWord = saved.$2;
-      reviewing = true;
+      reviewing = widget.showReview || !history.isDismissed;
     }
     positions.itemPositions.addListener(visible);
     if (widget.play) {
@@ -442,11 +443,7 @@ class _ReadingState extends State<_Reading> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            t(
-              'Audio unavailable. Check your connection or download this surah.',
-              'ഓഡിയോ ലഭ്യമല്ല. കണക്ഷൻ പരിശോധിക്കുക.',
-              'الصوت غير متاح. تحقق من الاتصال أو نزّل السورة.',
-            ),
+            strings.quranAudioUnavailableCheckYourConnectionOrDownload,
           ),
         ),
       );
@@ -581,15 +578,13 @@ class _ReadingState extends State<_Reading> {
           maxLines: 6,
           maxLength: 1200,
           onChanged: (v) => value = v,
-          decoration: InputDecoration(
-            hintText: t('Private reflection', 'സ്വകാര്യ കുറിപ്പ്', 'تأمل خاص'),
-          ),
+          decoration: InputDecoration(hintText: strings.quranPrivateReflection),
         ),
         actions: [
           const CloseButton(),
           FilledButton(
             onPressed: () => Navigator.pop(c, value.trim()),
-            child: Text(t('Save', 'സൂക്ഷിക്കുക', 'حفظ')),
+            child: Text(strings.growthSave),
           ),
         ],
       ),
@@ -635,12 +630,12 @@ class _ReadingState extends State<_Reading> {
       practice = null;
       hidden = false;
     });
+    final dates = MaterialLocalizations.of(context);
+    final due = good
+        ? dates.formatMediumDate(when)
+        : dates.formatTimeOfDay(TimeOfDay.fromDateTime(when));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${t("Next review", "അടുത്ത ആവർത്തനം", "المراجعة القادمة")} · ${good ? "${days[level]} d" : "10 min"}',
-        ),
-      ),
+      SnackBar(content: Text('${strings.quranNextReview} · $due')),
     );
   }
 
@@ -697,6 +692,7 @@ class _ReadingState extends State<_Reading> {
   bool get inPractice => listening || starting;
   bool get sessionOpen => inPractice || reviewing;
   void closeReview() {
+    p.setBool(_RecitationHistory.dismissed, true);
     setState(() {
       reviewing = false;
       notice = null;
@@ -705,18 +701,17 @@ class _ReadingState extends State<_Reading> {
     });
   }
 
-  String get micTitle =>
-      t('Listen as I recite', 'പാരായണം കേൾക്കുക', 'استمع لتلاوتي');
+  String get micTitle => strings.quranListenAsIRecite;
   void endListening({bool interrupted = false, bool changingChapter = false}) {
     listenToken++;
     if (listening) speech.invokeMethod('stop');
     if (!mounted) return;
     setState(() {
-      reviewing = (reviewing || listening) && !changingChapter;
+      reviewing =
+          (reviewing || (listening && !history.isDismissed)) &&
+          !changingChapter;
       listening = starting = false;
-      notice = interrupted
-          ? t('App inactive', 'ആപ്പ് സജീവമല്ല', 'التطبيق غير نشط')
-          : null;
+      notice = interrupted ? strings.quranAppInactive : null;
       layout = null;
       position = current - start;
     });
@@ -746,14 +741,8 @@ class _ReadingState extends State<_Reading> {
         final download = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text(coachTitle(lang)),
-            content: Text(
-              t(
-                'Download the offline recitation model (390 MB)?',
-                'ഓഫ്‌ലൈൻ മോഡൽ ഡൗൺലോഡ് ചെയ്യണോ (390 MB)?',
-                'تنزيل نموذج التلاوة دون اتصال (390 MB)؟',
-              ),
-            ),
+            title: Text(strings.studyTajweedPronunciation),
+            content: Text(strings.quranDownloadTheOfflineRecitationModel390Mb),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
@@ -761,7 +750,7 @@ class _ReadingState extends State<_Reading> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: Text(t('Download', 'ഡൗൺലോഡ്', 'تنزيل')),
+                child: Text(strings.quranDownload),
               ),
             ],
           ),
@@ -775,11 +764,7 @@ class _ReadingState extends State<_Reading> {
       final permission = await speech.invokeMethod<bool>('permission');
       if (!active()) return;
       if (permission != true) {
-        notice = t(
-          'Microphone permission needed',
-          'മൈക്ക് അനുമതി വേണം',
-          'اسمح باستخدام الميكروفون',
-        );
+        notice = strings.quranMicrophonePermissionNeeded;
         return;
       }
       final verses = await data;
@@ -799,35 +784,29 @@ class _ReadingState extends State<_Reading> {
       phones.visibleWords = () => livePage.currentState?.visibleWords() ?? [];
       await phones.streamRecitation(origin, active, (point, _, done) async {
         if (!active()) return;
+        final chapter = await data;
+        if (!active()) return;
         setState(() {
           if (preserveOrigin) phones.scores.remove(origin);
-          history.record(point, phones.scores);
+          history.record((current, liveWord), point, phones.scores, chapter);
           moveToWord(point.$1, point.$2);
           if (done) {
-            notice = t(
-              'Final ayah complete',
-              'അവസാന ആയത്ത് പൂർത്തിയായി',
-              'اكتملت الآية الأخيرة',
-            );
+            notice = strings.coachFinalAyahComplete;
           }
         });
       });
     } catch (e) {
       if (active()) {
-        notice = t(
-          starting
-              ? 'Unable to prepare the model or microphone. Check permissions and storage.'
-              : e is PlatformException && e.code == 'inferPhones'
-              ? 'Model error. Restart listening.'
-              : 'Check microphone access and try again.',
-          'വീണ്ടും ശ്രമിക്കുക.',
-          'توقف الاستماع. حاول مرة أخرى.',
-        );
+        notice = starting
+            ? strings.studyUnableToPrepareTheModelOrMicrophone
+            : e is PlatformException && e.code == 'inferPhones'
+            ? strings.studyModelErrorRestartListening
+            : strings.studyCheckMicrophoneAccessAndTryAgain;
       }
     } finally {
       if (mounted && token == listenToken) {
         setState(() {
-          reviewing = listening || reviewing;
+          reviewing = reviewing || (listening && !history.isDismissed);
           starting = listening = false;
           position = current - start;
           layout = null;
@@ -866,8 +845,8 @@ class _ReadingState extends State<_Reading> {
                   Flexible(
                     child: Text(
                       delta < 0
-                          ? t('Previous chapter', 'മുൻ സൂറ', 'السورة السابقة')
-                          : t('Next chapter', 'അടുത്ത സൂറ', 'السورة التالية'),
+                          ? strings.quranPreviousChapter
+                          : strings.quranNextChapter,
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
@@ -889,13 +868,7 @@ class _ReadingState extends State<_Reading> {
       child: Column(
         children: [
           if (starting) ...[
-            Text(
-              t(
-                'Preparing offline model…',
-                'മോഡൽ തയ്യാറാക്കുന്നു…',
-                'تجهيز النموذج…',
-              ),
-            ),
+            Text(strings.coachPreparingOfflineModel),
             ValueListenableBuilder<double>(
               valueListenable: phones.progress,
               builder: (_, v, child) =>
@@ -959,7 +932,7 @@ class _ReadingState extends State<_Reading> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      "${t('Listening stopped', 'കേൾക്കുന്നത് നിർത്തി', 'توقف الاستماع')} · $notice",
+                      '${strings.quranListeningStopped} · $notice',
                       style: const TextStyle(
                         color: pine,
                         fontWeight: FontWeight.bold,
@@ -993,8 +966,7 @@ class _ReadingState extends State<_Reading> {
     lib.widget.ask?.call(v);
   }
 
-  String get askTitle =>
-      t('Ask about ayah', 'ആയത്തിനെക്കുറിച്ച് ചോദിക്കൂ', 'اسأل عن الآية');
+  String get askTitle => strings.quranAskAboutAyah;
 
   Future<void> study(Passage v, {bool words = false}) async {
     player?.pause();
@@ -1008,7 +980,9 @@ class _ReadingState extends State<_Reading> {
             FutureBuilder(
               future: _glosses,
               builder: (context, snap) {
-                if (snap.hasError) return const Text('Word data unavailable');
+                if (snap.hasError) {
+                  return Text(strings.studyWordDataUnavailable);
+                }
                 if (!snap.hasData) return const LinearProgressIndicator();
                 final gloss = snap.data![v.id - 1] as List;
                 final arabic = arabicWords(v);
@@ -1046,7 +1020,9 @@ class _ReadingState extends State<_Reading> {
                       ],
                     ),
                     gap,
-                    const Text('English · QuranWBW via tezcane/data-quran'),
+                    Text(
+                      '${strings.studyEnglish} · QuranWBW via tezcane/data-quran',
+                    ),
                     TextButton(
                       onPressed: () => launchUrl(
                         Uri.https('corpus.quran.com', '/wordbyword.jsp', {
@@ -1091,25 +1067,12 @@ class _ReadingState extends State<_Reading> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                t(
-                  'Reading preferences',
-                  'വായനാ ക്രമീകരണങ്ങൾ',
-                  'إعدادات القراءة',
-                ),
-                style: titleStyle,
-              ),
+              Text(strings.quranReadingPreferences, style: titleStyle),
               gap,
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(t('Mushaf', 'മുസ്ഹഫ്', 'المصحف')),
-                subtitle: Text(
-                  t(
-                    'One continuous scroll per surah',
-                    'ഓരോ സൂറത്തും ഒറ്റ പേജിൽ',
-                    'كل سورة في صفحة واحدة',
-                  ),
-                ),
+                title: Text(strings.quranMushaf),
+                subtitle: Text(strings.quranOneContinuousScrollPerSurah),
                 value: mushaf,
                 onChanged: (v) => apply(() {
                   if (v) {
@@ -1121,10 +1084,7 @@ class _ReadingState extends State<_Reading> {
                   load(current);
                 }),
               ),
-              Text(
-                t('Quran font', 'ഖുർആൻ ഫോണ്ട്', 'خط القرآن'),
-                style: titleStyle,
-              ),
+              Text(strings.quranQuranFont, style: titleStyle),
               const SizedBox(height: 10),
               for (final entry in readingFonts.entries)
                 Padding(
@@ -1189,7 +1149,7 @@ class _ReadingState extends State<_Reading> {
                 }),
               ),
               if (!mushaf) ...[
-                Text(t('Translation', 'പരിഭാഷ', 'الترجمة'), style: titleStyle),
+                Text(strings.quranTranslation, style: titleStyle),
                 gap,
                 Wrap(
                   spacing: 8,
@@ -1212,7 +1172,7 @@ class _ReadingState extends State<_Reading> {
                 ),
                 gap,
               ],
-              Text(t('Reciter', 'ഖാരിഅ്', 'القارئ'), style: titleStyle),
+              Text(strings.quranReciter, style: titleStyle),
               lib.voices((v) {
                 stop();
                 apply(() => p.setInt('q.voice', v));
@@ -1225,7 +1185,7 @@ class _ReadingState extends State<_Reading> {
               Center(
                 child: FilledButton(
                   onPressed: () => Navigator.pop(c),
-                  child: Text(t('Done', 'ശരി', 'تم')),
+                  child: Text(strings.quranDone),
                 ),
               ),
             ],
@@ -1262,7 +1222,7 @@ class _ReadingState extends State<_Reading> {
                 change(surahStarts[chapter - 1] + target - 1);
               }
             },
-            child: Text(t('Go', 'പോകുക', 'انتقل')),
+            child: Text(strings.quranGo),
           ),
         ],
       ),
@@ -1406,18 +1366,12 @@ class _ReadingState extends State<_Reading> {
                     children: [
                       TextButton.icon(
                         icon: const Icon(Icons.menu_book_rounded, size: 17),
-                        label: Text(
-                          t(
-                            'Translation & tafsir',
-                            'പരിഭാഷയും തഫ്സീറും',
-                            'الترجمة والتفسير',
-                          ),
-                        ),
+                        label: Text(strings.quranTranslationTafsir),
                         onPressed: () => study(v),
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.mic_rounded, size: 18),
-                        label: Text(coachTitle(lang)),
+                        label: Text(strings.studyTajweedPronunciation),
                         onPressed: () => coach(v),
                       ),
                       if (lib.widget.ask != null)
@@ -1432,7 +1386,7 @@ class _ReadingState extends State<_Reading> {
                 TextButton.icon(
                   onPressed: () => setState(() => hidden = false),
                   icon: const Icon(Icons.visibility_outlined),
-                  label: Text(t('Reveal ayah', 'ആയത്ത് കാണുക', 'إظهار الآية')),
+                  label: Text(strings.quranRevealAyah),
                 ),
               if (practiceHere)
                 Wrap(
@@ -1441,11 +1395,11 @@ class _ReadingState extends State<_Reading> {
                     if (show) ...[
                       TextButton(
                         onPressed: () => grade(id, false),
-                        child: Text(t('Again', 'വീണ്ടും', 'مرة أخرى')),
+                        child: Text(strings.quranAgain),
                       ),
                       FilledButton(
                         onPressed: () => grade(id, true),
-                        child: Text(t('Recalled', 'ഓർമ്മയുണ്ട്', 'تذكرت')),
+                        child: Text(strings.quranRecalled),
                       ),
                     ],
                     CloseButton(
@@ -1481,7 +1435,11 @@ class _ReadingState extends State<_Reading> {
           if (canMark(id))
             action(Icons.check, markLabel(id), () => markThrough(id)),
           action(Icons.play_circle_outline, playTitle, () => play(id)),
-          action(Icons.mic_rounded, coachTitle(lang), () => coach(v)),
+          action(
+            Icons.mic_rounded,
+            strings.studyTajweedPronunciation,
+            () => coach(v),
+          ),
           if (lib.widget.ask != null)
             action(Icons.auto_awesome, askTitle, () => askVerse(v)),
           action(Icons.menu_book, studyTitle, () => study(v)),
@@ -1489,24 +1447,16 @@ class _ReadingState extends State<_Reading> {
           action(
             Icons.bookmark,
             lib.ids('q.bookmarks').contains(id)
-                ? t('Remove bookmark', 'അടയാളം നീക്കുക', 'حذف العلامة')
+                ? strings.quranRemoveBookmark
                 : markTitle,
             () => mark(id),
           ),
-          action(
-            Icons.edit_note,
-            t('Reflection', 'കുറിപ്പ്', 'تأمل'),
-            () => note(id),
-          ),
+          action(Icons.edit_note, strings.quranReflection, () => note(id)),
           action(Icons.school, practiceTitle, () => rehearse(id)),
           if (lib.ids('q.review').contains(id))
             action(
               Icons.remove_circle_outline,
-              t(
-                'Remove from revision',
-                'ആവർത്തനം നീക്കുക',
-                'إزالة من المراجعة',
-              ),
+              strings.quranRemoveFromRevision,
               () {
                 final ids = lib.ids('q.review')..remove(id);
                 p.setStringList('q.review', ids.map((n) => '$n').toList());
@@ -1516,7 +1466,7 @@ class _ReadingState extends State<_Reading> {
             ),
           action(
             Icons.copy,
-            t('Copy Arabic', 'അറബി പകർത്തുക', 'نسخ الآية'),
+            strings.quranCopyArabic,
             () => Clipboard.setData(
               ClipboardData(
                 text: '${v.text(2)} [${reference(id)}] · Tanzil.net',
@@ -1653,7 +1603,7 @@ class _ReadingState extends State<_Reading> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: t('Repeat ayah', 'ആവർത്തിക്കുക', 'تكرار الآية'),
+                    tooltip: strings.quranRepeatAyah,
                     onPressed: practice != null
                         ? null
                         : () {
@@ -1682,11 +1632,8 @@ class _ReadingState extends State<_Reading> {
     return widget.planner != null && start <= next && next <= id;
   }
 
-  String markLabel(int id) => t(
-    'Mark through ${reference(id)} read',
-    '${reference(id)} വരെ വായിച്ചു',
-    'قرأت حتى ${reference(id)}',
-  );
+  String markLabel(int id) =>
+      strings.quranMarkThroughReferenceIdRead(reference(id));
 
   void markThrough(int id) {
     p.setInt('q.ayahs', id);
@@ -1763,9 +1710,7 @@ class _ReadingState extends State<_Reading> {
         actions: [
           IconButton(
             key: const ValueKey('listen-along'),
-            tooltip: inPractice
-                ? t('Stop listening', 'നിർത്തുക', 'إيقاف الاستماع')
-                : micTitle,
+            tooltip: inPractice ? strings.quranStopListening : micTitle,
             isSelected: inPractice,
             onPressed: () => inPractice ? endListening() : listenAlong(),
             icon: const Icon(Icons.mic_none_rounded, color: pine),
@@ -1782,16 +1727,12 @@ class _ReadingState extends State<_Reading> {
             ),
           ),
           IconButton(
-            tooltip: t('Jump', 'തിരഞ്ഞെടുക്കുക', 'انتقل'),
+            tooltip: strings.quranJump,
             onPressed: sessionOpen ? null : jump,
             icon: const Icon(Icons.pin_outlined),
           ),
           IconButton(
-            tooltip: t(
-              'Reading preferences',
-              'വായനാ ക്രമീകരണങ്ങൾ',
-              'إعدادات القراءة',
-            ),
+            tooltip: strings.quranReadingPreferences,
             onPressed: sessionOpen ? null : settings,
             icon: const Icon(Icons.text_fields_rounded),
           ),
@@ -1820,9 +1761,7 @@ class _ReadingState extends State<_Reading> {
                     builder: (c, snap) {
                       if (snap.hasError) {
                         return Center(
-                          child: Text(
-                            t('Reader unavailable', 'ലഭ്യമല്ല', 'غير متاح'),
-                          ),
+                          child: Text(strings.quranReaderUnavailable),
                         );
                       }
                       if (!snap.hasData) {

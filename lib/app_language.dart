@@ -21,7 +21,9 @@ enum AppLanguage {
   final ContentLanguage? content;
   int get contentIndex => (content ?? ContentLanguage.en).index;
   Locale get locale => Locale(code);
-  AppLocalizations get strings => lookupAppLocalizations(locale);
+  AppLocalizations get strings =>
+      _catalogs.putIfAbsent(this, () => lookupAppLocalizations(locale));
+  static final _catalogs = <AppLanguage, AppLocalizations>{};
 
   static const preference = 'app.locale';
   static AppLanguage forContent(Object? slot) =>
@@ -63,10 +65,7 @@ class LanguagePicker extends StatelessWidget {
         for (final item in AppLanguage.values)
           DropdownMenuItem(
             value: item.index,
-            child: Text(
-              item.content == null ? '${item.label} · Preview' : item.label,
-              style: const TextStyle(fontSize: 14),
-            ),
+            child: Text(item.label, style: const TextStyle(fontSize: 14)),
           ),
       ],
       onChanged: onChanged == null

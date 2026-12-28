@@ -24,6 +24,7 @@ import 'main.dart' show pine, ink, paper;
 import 'masbooq.dart';
 import 'ornament.dart';
 import 'practice.dart';
+import 'prayer_location.dart';
 import 'prayers.dart';
 import 'quran_data.dart' show surahStarts, surahTitles;
 import 'reader.dart';
@@ -82,8 +83,10 @@ class Daily extends StatefulWidget {
   final VoidCallback stop, quran, hadith;
   final ValueChanged<int>? onLanguage;
   final bool recording;
+  final PrayerGeocoder geocoder;
   const Daily({
     super.key,
+    this.geocoder = const PrayerGeocoder(),
     this.ask,
     this.voicePath,
     required this.study,
@@ -109,6 +112,8 @@ class _DailyState extends State<Daily> {
   String method = methods.keys.first;
   bool hanafi = false, sound = true, precise = true;
   Coordinates? point;
+  bool showPlaceName = true;
+  Future<String?>? _placeName;
   SharedPreferences? prefs;
   late final AppLifecycleListener lifecycle;
   DateTime now = DateTime.now();
@@ -127,9 +132,79 @@ class _DailyState extends State<Daily> {
   String get morning => t('Morning Adhkar', 'പ്രഭാത ദിക്റുകൾ', 'أذكار الصباح');
   String get evening => t('Evening Adhkar', 'സായാഹ്ന ദിക്റുകൾ', 'أذكار المساء');
   String get settings => t('Prayer settings', 'ക്രമീകരണം', 'إعدادات الصلاة');
-  String get coords => point == null
-      ? locate
-      : '${point!.latitude.toStringAsFixed(3)}°, ${point!.longitude.toStringAsFixed(3)}°';
+
+  // Resolve only when a location label is shown. Share the request across
+  // the timetable, settings and live compass without storing the address.
+  Future<String?>? get placeName {
+    if (point == null || !showPlaceName || !widget.geocoder.available) {
+      return null;
+    }
+    return _placeName ??= widget.geocoder.lookup(point!, lang);
+  }
+
+  Widget locationLabel(
+    Coordinates? location,
+    Future<String?>? name, {
+    bool center = false,
+    VoidCallback? retry,
+  }) {
+    if (location == null) return Text(locate);
+    final coordinates = Text(
+      '${location.latitude.toStringAsFixed(3)}°, ${location.longitude.toStringAsFixed(3)}°',
+      textDirection: TextDirection.ltr,
+    );
+    if (name == null) return coordinates;
+    return FutureBuilder<String?>(
+      future: name,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return Text(
+            t('Finding place…', 'സ്ഥലം കണ്ടെത്തുന്നു…', 'جارٍ تحديد الموقع…'),
+          );
+        }
+        final label = snapshot.data;
+        if (label == null) {
+          if (retry == null) return coordinates;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              coordinates,
+              TextButton.icon(
+                icon: const Icon(Icons.refresh),
+                onPressed: retry,
+                label: Text(
+                  t(
+                    'Retry place lookup',
+                    'വീണ്ടും തിരയുക',
+                    'إعادة البحث عن المكان',
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: center
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            Text(label, textAlign: center ? TextAlign.center : TextAlign.start),
+            if (widget.geocoder.usesGoogleMaps)
+              const Text(
+                'Google Maps',
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xff5e5e5e),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -170,6 +245,8 @@ class _DailyState extends State<Daily> {
       prefs = p;
       if (p.containsKey('lat') && p.containsKey('lon')) {
         point = Coordinates(p.getDouble('lat')!, p.getDouble('lon')!);
+        // Previously saved coordinates were for on-device calculations only.
+        showPlaceName = p.getBool('showPlaceName') ?? false;
       }
       method = p.getString('method') ?? method;
       hanafi = p.getBool('hanafi') ?? false;
@@ -186,6 +263,9 @@ class _DailyState extends State<Daily> {
   @override
   void didUpdateWidget(Daily old) {
     super.didUpdateWidget(old);
+    if (lang != old.lang || widget.geocoder != old.geocoder) {
+      _placeName = null;
+    }
     if (lang != old.lang) {
       prefs?.setInt('lang', lang);
       sync();
@@ -760,7 +840,7 @@ class _DailyState extends State<Daily> {
         panel(
           ListTile(
             leading: const Icon(Icons.location_on_outlined),
-            title: Text(coords),
+            title: locationLabel(point, placeName),
             subtitle: Text('$method · ${now.timeZoneName}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: configure,
@@ -930,28 +1010,71 @@ class _DailyState extends State<Daily> {
   }
 
   Future<void> configure() async {
-    final lat = TextEditingController(text: point?.latitude.toString() ?? ''),
-        lon = TextEditingController(text: point?.longitude.toString() ?? '');
+    var selected = point, editing = point == null;
+    var showName = showPlaceName && widget.geocoder.available;
+    var lat = point?.latitude.toString() ?? '',
+        lon = point?.longitude.toString() ?? '';
+    var preview = placeName;
     var choice = method, asr = hanafi, loading = false;
     String? error;
+
+    void selectPoint(Coordinates value) {
+      if (selected?.latitude != value.latitude ||
+          selected?.longitude != value.longitude) {
+        preview = null;
+      }
+      selected = value;
+      lat = value.latitude.toString();
+      lon = value.longitude.toString();
+      if (showName) preview ??= widget.geocoder.lookup(value, lang);
+      editing = false;
+      error = null;
+    }
+
     await page(
       settings,
       (c) => StatefulBuilder(
         builder: (c, update) {
-          Widget field(TextEditingController controller, String label) =>
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    signed: true,
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: label,
-                    border: const OutlineInputBorder(),
-                  ),
+          bool acceptCoordinates() {
+            final a = double.tryParse(lat), b = double.tryParse(lon);
+            if (a == null ||
+                b == null ||
+                !a.isFinite ||
+                !b.isFinite ||
+                a.abs() > 90 ||
+                b.abs() > 180) {
+              update(
+                () => error = t(
+                  'Enter valid coordinates',
+                  'ശരിയായ സ്ഥലം നൽകുക',
+                  'أدخل إحداثيات صحيحة',
                 ),
               );
+              return false;
+            }
+            selectPoint(Coordinates(a, b));
+            return true;
+          }
+
+          Widget field(
+            String value,
+            String label,
+            ValueChanged<String> onChanged,
+          ) => Expanded(
+            child: TextFormField(
+              initialValue: value,
+              onChanged: onChanged,
+              textDirection: TextDirection.ltr,
+              keyboardType: const TextInputType.numberWithOptions(
+                signed: true,
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: label,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          );
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -962,6 +1085,57 @@ class _DailyState extends State<Daily> {
                   'استخدم موقعك مرة واحدة أو أدخل الإحداثيات. الأوقات حسب منطقة الهاتف الزمنية.',
                 ),
               ),
+              if (widget.geocoder.available)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    t(
+                      'Show place name',
+                      'സ്ഥലത്തിന്റെ പേര് കാണിക്കുക',
+                      'عرض اسم المكان',
+                    ),
+                  ),
+                  subtitle: Text(
+                    widget.geocoder.usesGoogleMaps
+                        ? t(
+                            'Sends coordinates to Google Maps to find the place name.',
+                            'സ്ഥലത്തിന്റെ പേര് കണ്ടെത്താൻ അക്ഷാംശവും രേഖാംശവും Google Maps-ലേക്ക് അയയ്ക്കും.',
+                            'يرسل الإحداثيات إلى خرائط Google لمعرفة اسم المكان.',
+                          )
+                        : t(
+                            'Your phone’s location service may look up coordinates online.',
+                            'ഫോണിലെ ലൊക്കേഷൻ സേവനം ഓൺലൈനായി സ്ഥലം തിരഞ്ഞേക്കാം.',
+                            'قد تبحث خدمة الموقع في هاتفك عن الإحداثيات عبر الإنترنت.',
+                          ),
+                  ),
+                  value: showName,
+                  onChanged: (value) => update(() {
+                    showName = value;
+                    if (showName && !editing) selectPoint(selected!);
+                  }),
+                ),
+              if (!editing)
+                panel(
+                  ListTile(
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: locationLabel(
+                      selected,
+                      showName ? preview : null,
+                      retry: () => update(() {
+                        preview = widget.geocoder.lookup(selected!, lang);
+                      }),
+                    ),
+                    trailing: IconButton(
+                      tooltip: t(
+                        'Edit coordinates',
+                        'സ്ഥാനം തിരുത്തുക',
+                        'تعديل الإحداثيات',
+                      ),
+                      onPressed: () => update(() => editing = true),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ),
+                ),
               gap,
               FilledButton.icon(
                 onPressed: loading
@@ -982,13 +1156,18 @@ class _DailyState extends State<Daily> {
                           }
                           final pos = await Geolocator.getCurrentPosition(
                             locationSettings: const LocationSettings(
-                              accuracy: LocationAccuracy.low,
+                              accuracy: LocationAccuracy.high,
                               timeLimit: Duration(seconds: 20),
                             ),
                           );
                           if (!c.mounted) return;
-                          lat.text = pos.latitude.toStringAsFixed(4);
-                          lon.text = pos.longitude.toStringAsFixed(4);
+                          selectPoint(
+                            Coordinates(
+                              double.parse(pos.latitude.toStringAsFixed(4)),
+                              double.parse(pos.longitude.toStringAsFixed(4)),
+                              validate: true,
+                            ),
+                          );
                         } catch (_) {
                           error = t(
                             'Check location access or enter coordinates below.',
@@ -1005,14 +1184,39 @@ class _DailyState extends State<Daily> {
                       : t('Use my location', 'എന്റെ സ്ഥലം', 'استخدم موقعي'),
                 ),
               ),
-              gap,
-              Row(
-                children: [
-                  field(lat, t('Latitude', 'അക്ഷാംശം', 'خط العرض')),
-                  const SizedBox(width: 10),
-                  field(lon, t('Longitude', 'രേഖാംശം', 'خط الطول')),
-                ],
-              ),
+              if (editing) ...[
+                gap,
+                Row(
+                  children: [
+                    field(
+                      lat,
+                      t('Latitude', 'അക്ഷാംശം', 'خط العرض'),
+                      (v) => lat = v,
+                    ),
+                    const SizedBox(width: 10),
+                    field(
+                      lon,
+                      t('Longitude', 'രേഖാംശം', 'خط الطول'),
+                      (v) => lon = v,
+                    ),
+                  ],
+                ),
+                if (showName)
+                  TextButton(
+                    onPressed: loading
+                        ? null
+                        : () {
+                            if (acceptCoordinates()) update(() {});
+                          },
+                    child: Text(
+                      t(
+                        'Preview place name',
+                        'സ്ഥലത്തിന്റെ പേര് നോക്കുക',
+                        'معاينة اسم المكان',
+                      ),
+                    ),
+                  ),
+              ],
               gap,
               DropdownButtonFormField<String>(
                 initialValue: choice,
@@ -1043,32 +1247,19 @@ class _DailyState extends State<Daily> {
                 onPressed: loading
                     ? null
                     : () {
-                        final a = double.tryParse(lat.text),
-                            b = double.tryParse(lon.text);
-                        if (a == null ||
-                            b == null ||
-                            !a.isFinite ||
-                            !b.isFinite ||
-                            a.abs() > 90 ||
-                            b.abs() > 180) {
-                          update(
-                            () => error = t(
-                              'Enter valid coordinates',
-                              'ശരിയായ സ്ഥലം നൽകുക',
-                              'أدخل إحداثيات صحيحة',
-                            ),
-                          );
-                          return;
-                        }
+                        if (editing && !acceptCoordinates()) return;
                         setState(() {
-                          point = Coordinates(a, b);
+                          point = selected;
+                          showPlaceName = showName;
+                          _placeName = showName ? preview : null;
                           method = choice;
                           hanafi = asr;
                           now = DateTime.now();
                         });
                         prefs
-                          ?..setDouble('lat', a)
-                          ..setDouble('lon', b)
+                          ?..setDouble('lat', selected!.latitude)
+                          ..setDouble('lon', selected!.longitude)
+                          ..setBool('showPlaceName', showName)
                           ..setString('method', method)
                           ..setBool('hanafi', hanafi);
                         sync();
@@ -1081,11 +1272,14 @@ class _DailyState extends State<Daily> {
                   onPressed: () {
                     setState(() {
                       point = null;
+                      _placeName = null;
+                      showPlaceName = true;
                       mask = 0;
                     });
                     prefs
                       ?..remove('lat')
                       ..remove('lon')
+                      ..remove('showPlaceName')
                       ..remove('alerts');
                     sync();
                     Navigator.pop(c);
@@ -1179,7 +1373,7 @@ class _DailyState extends State<Daily> {
                 textAlign: TextAlign.center,
               ),
               gap,
-              Center(child: Text(coords)),
+              Center(child: locationLabel(point, placeName, center: true)),
             ],
           );
         },

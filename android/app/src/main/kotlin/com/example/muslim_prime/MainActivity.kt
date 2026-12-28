@@ -75,6 +75,8 @@ class MainActivity : FlutterActivity() {
             "prime/compass").setStreamHandler(Compass(this))
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/daily").setMethodCallHandler { call, result ->
             when (call.method) {
+                "mapsIdentity" -> result.success(mapsIdentity())
+                "placeName" -> lookupPlaceName(call, result)
                 "scanLabel" -> labels.start(call.arguments == true, result)
                 "reading" -> {
                     val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON

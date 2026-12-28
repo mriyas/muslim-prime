@@ -56,6 +56,8 @@ To rebuild assets/hafs.gz and assets/hafs_words.gz install quran-transcript==0.1
 
 On **Today**, tap **Set location** and choose a one-time location fix or enter latitude and longitude in decimal degrees. West and south are negative. Save the settings. The coordinates are kept in device preferences. **Prayers** → settings lets you change them or clear the location and alerts. Use the phone’s local time zone and update the saved position after travel. The default is Muslim World League with standard Asr. Select your local method and check against your mosque. At extreme latitudes some dates can have no calculable timetable.
 
+**Show place name** displays the nearest named area in Prayer settings, Prayers and Qibla. Turn it on and tap **Save** for a location saved before this feature was added. It starts on for new locations. Use the pencil to edit coordinates or **Preview place name** to check a manual entry. With lookup enabled, the app sends the coordinates and selected language to the configured geocoder. It keeps the displayed name in memory only. Turn the switch off to keep coordinates local. If a lookup fails, the coordinates remain visible and you can retry in Prayer settings. Prayer times and Qibla work offline either way.
+
 - The next prayer skips sunrise. Times are in 24-hour format. Android uses the rotation vector sensor and magnetic declination for Qibla. Hold flat in portrait away from metal. Without a live heading, orient the top of the phone to true north.
 - Tap the bell beside each desired prayer and allow notifications. The Adhan switch selects the sound for enabled bells. The adjacent play button previews the recording with media volume. Early reminders use the system notification tone. Android notification channels, volume and Do Not Disturb can limit or silence playback. Allow exact alarm access for timely delivery. Delayed alarms more than ten minutes late are skipped.
 - On Android, long-press the launcher background and select Widgets → Muslim Prime to add the countdown. Both widget and alarms use a rolling 35-calendar-day schedule refreshed on opening the app. Reopen after time zone changes, travel, force stop or changing alarm permissions.
@@ -164,6 +166,20 @@ The generator uses [Qwen3-1.7B Q4_K_M](https://huggingface.co/unsloth/Qwen3-1.7B
 The local index combines multilingual term matching with 384-dimensional quantized English MiniLM passage vectors. Only the English corpus has semantic embeddings. Arabic and Malayalam use lexical retrieval with normalization and selected word variants. No new foundation model was trained. A search hit does not establish a ruling. Unsupported or hostile prompts may be declined, but filtering and relevance are imperfect. The system cannot answer every Islamic question, issue personal fatwas, reliably synthesize multi-source rulings or resolve disputed interpretations. Have qualified scholars and native speakers assess the content and retrieval before release. Update snapshots and notices in line with publisher conditions, report translation issues to the publisher and retain attribution. Do not add inappropriate advertising.
 
 ## Build and verify
+
+### Google Maps place names
+
+For Google results, [enable Geocoding API v4](https://developers.google.com/maps/documentation/geocoding/get-api-key-v4) and pass a dedicated key at build time. For example, put the following JSON in the ignored file `.runtime/maps.json`, replacing the placeholder locally.
+
+```json
+{"GOOGLE_GEOCODING_API_KEY":"YOUR_RESTRICTED_KEY"}
+```
+
+Run `flutter run --dart-define-from-file=.runtime/maps.json` or include the same flag on `flutter build apk`. Without a key, Android uses the device's geocoder, whose provider and availability vary. Other platforms need the key for place names.
+
+Build-time values can be extracted from an app. Follow [Google's mobile key guidance](https://developers.google.com/maps/api-security-best-practices#secure-direct-mobile-web-service-calls). Restrict the key to the Geocoding API and the Android package `app.muslimprime.study` with the signing certificate SHA-1. The app supplies both Android headers automatically. Use separate keys for development and release, set quotas and verify requests with an incorrect app identity are rejected before distribution. Review [Google’s attribution and privacy requirements](https://developers.google.com/maps/documentation/geocoding/policies).
+
+### Flutter checks
 
 The checked-in assets and ARM64 library are ready to use. Set your own signing configuration before release. The local APK uses a development key.
 

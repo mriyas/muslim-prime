@@ -40,7 +40,7 @@ class PrayerReceiver : BroadcastReceiver() {
             if (manager.getAppWidgetIds(component).isNotEmpty()) {
                 val view = RemoteViews(c.packageName, R.layout.prayer)
                 view.setOnClickPendingIntent(R.id.panel, open(c))
-                view.setTextViewText(R.id.prayer, next?.getString("title") ?: prefs.getString("openPrime", "Open Muslim Prime"))
+                view.setTextViewText(R.id.prayer, next?.getString("title") ?: "Open Muslim Prime")
                 view.setViewVisibility(R.id.timer, if (next == null) 8 else 0)
                 if (next != null) {
                     val at = next.getLong("at")
@@ -75,10 +75,7 @@ class PrayerReceiver : BroadcastReceiver() {
             val id = if (adhan) "adhan" else "reminders"
             val uri = Uri.parse("android.resource://"+c.packageName+"/raw/adhan")
             val builder = if (Build.VERSION.SDK_INT >= 26) {
-                val prefs = c.getSharedPreferences("daily", 0)
-                val label = if (adhan) prefs.getString("adhanLabel", "Adhan")
-                    else prefs.getString("remindersLabel", "Prayer reminders")
-                val channel = NotificationChannel(id, label ?: "Muslim Prime",
+                val channel = NotificationChannel(id, if (adhan) "Adhan" else "Prayer reminders",
                     NotificationManager.IMPORTANCE_HIGH)
                 if (adhan) channel.setSound(uri,AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION).build())

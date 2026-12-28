@@ -134,15 +134,7 @@ class _PassageDeskState extends State<_PassageDesk> {
     scroll.jumpTo(0);
     Grounded? answer;
     try {
-      final english = AppLanguage.english.strings;
-      final prompt = host.widget.language.content != null
-          ? pending!
-          : pending == host.strings.studioWhatDoesThisMean
-          ? english.studioWhatDoesThisMean
-          : pending == host.strings.studioWhatIsTheMainLesson
-          ? english.studioWhatIsTheMainLesson
-          : pending!;
-      answer = await generate(host.modelPath!, prompt, [source], host.lang);
+      answer = await generate(host.modelPath!, pending!, [source], host.lang);
     } catch (e) {
       debugPrint('Passage generation unavailable: $e');
     } finally {
@@ -163,14 +155,14 @@ class _PassageDeskState extends State<_PassageDesk> {
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: host.changes,
     builder: (context, _, child) {
-      final strings = host.strings;
+      final t = host.t;
       final lang = host.lang;
       final available = host.modelPath != null && host.enabled;
       return Directionality(
-        textDirection: Directionality.of(context),
+        textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(strings.sourceLabel(source), style: titleStyle),
+            title: Text(source.label, style: titleStyle),
             actions: [
               IconButton(
                 icon: const Icon(Icons.stop_circle_outlined),
@@ -200,8 +192,16 @@ class _PassageDeskState extends State<_PassageDesk> {
                         children: [
                           if (turns.isEmpty && pending == null) ...[
                             _Intro(
-                              strings.mainAskAboutThisText,
-                              strings.studioEachQuestionUsesOnlyThePassageBelow,
+                              t(
+                                'Ask about this text',
+                                'ഈ ഭാഗത്തെക്കുറിച്ച് ചോദിക്കൂ',
+                                'اسأل عن هذا النص',
+                              ),
+                              t(
+                                'Each question uses only the passage below.',
+                                'ഈ ഭാഗത്തെ മാത്രം അടിസ്ഥാനമാക്കി മറുപടി നൽകും.',
+                                'تستند كل إجابة إلى النص أدناه فقط.',
+                              ),
                               host.statusLabel,
                             ),
                             const SizedBox(height: 12),
@@ -209,7 +209,13 @@ class _PassageDeskState extends State<_PassageDesk> {
                           if (!available) host.modelControls(),
                           if (pending != null) ...[
                             _Question(pending!),
-                            _Working(strings.studioReadingThePassage),
+                            _Working(
+                              t(
+                                'Reading the passage…',
+                                'വായിക്കുന്നു…',
+                                'جارٍ قراءة النص…',
+                              ),
+                            ),
                           ],
                           if (turns.isNotEmpty) turn(turns.first),
                           if (available)
@@ -217,8 +223,16 @@ class _PassageDeskState extends State<_PassageDesk> {
                               spacing: 8,
                               children: [
                                 for (final prompt in [
-                                  strings.studioWhatDoesThisMean,
-                                  strings.studioWhatIsTheMainLesson,
+                                  t(
+                                    'What does this mean?',
+                                    'ഇതിന്റെ അർത്ഥമെന്താണ്?',
+                                    'ما معنى هذا النص؟',
+                                  ),
+                                  t(
+                                    'What is the main lesson?',
+                                    'പ്രധാന പാഠം എന്താണ്?',
+                                    'ما الدرس الأساسي؟',
+                                  ),
                                 ])
                                   ActionChip(
                                     label: Text(prompt),
@@ -231,7 +245,13 @@ class _PassageDeskState extends State<_PassageDesk> {
                           PassageView(source, lang, host.speak, expanded: true),
                           if (turns.length > 1)
                             ExpansionTile(
-                              title: Text(strings.studioEarlierQuestions),
+                              title: Text(
+                                t(
+                                  'Earlier questions',
+                                  'മുൻ ചോദ്യങ്ങൾ',
+                                  'الأسئلة السابقة',
+                                ),
+                              ),
                               children: [
                                 for (final entry in turns.skip(1)) turn(entry),
                               ],

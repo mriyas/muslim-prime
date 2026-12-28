@@ -51,4 +51,3 @@ distribution/
 
 # Exported archives duplicate the individual branding assets.
 /branding/*.zip
-/lib/l10n/generated/

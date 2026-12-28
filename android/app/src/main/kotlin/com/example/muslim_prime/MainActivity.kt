@@ -92,9 +92,6 @@ class MainActivity : FlutterActivity() {
                 }
                 "sync" -> {
                     getSharedPreferences("daily",0).edit().putString("events",call.argument<String>("events"))
-                        .putString("openPrime", call.argument<String>("openPrime"))
-                        .putString("adhanLabel", call.argument<String>("adhanLabel"))
-                        .putString("remindersLabel", call.argument<String>("remindersLabel"))
                         .putBoolean("sound",call.argument<Boolean>("sound") == true).apply()
                     PrayerReceiver.refresh(this)
                     result.success(PrayerReceiver.exact(this))

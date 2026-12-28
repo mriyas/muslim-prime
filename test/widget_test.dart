@@ -140,7 +140,7 @@ void main() {
       }
 
       Future<void> back() async {
-        await tester.tap(find.byType(BackButton));
+        await tester.pageBack();
         await tester.pumpAndSettle();
       }
 
@@ -268,7 +268,7 @@ void main() {
       expect(p.getStringList('learn.completed'), ['kind']);
       await tap(['Next', 'അടുത്തത്', 'التالي'][l]);
       expect(find.text(lessons[1].title[l]), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text(lessons[1].title[l]), findsOneWidget);
       await tap(learningPaths[1][l]);
@@ -389,7 +389,7 @@ void main() {
     await tap('Duas');
     await tap('Morning');
     expect(find.text('HadeethEnc #3008'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tap('All occasions');
     await tap(duaGroups[2].$2.first);
@@ -398,7 +398,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bedtime remembrance'), findsOneWidget);
     expect(find.text('Before sleep'), findsNothing);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
@@ -562,7 +562,7 @@ void main() {
     expect(find.text('Grateful'), findsOneWidget);
     await tap(find.text('My library'));
     expect(find.textContaining('Bookmark an ayah'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('1/5'), findsOneWidget);
     final store = GrowthLog(await SharedPreferences.getInstance());
@@ -664,7 +664,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Test source'), findsOneWidget);
     expect(find.text('Quran 1:1'), findsWidgets);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('My draft'), findsOneWidget);
   });
@@ -688,11 +688,11 @@ void main() {
     await tap('Tasbeeh');
     await tap('Tap to count');
     expect(find.text('1'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     await tap('Calendar');
     expect(find.byType(CalendarDatePicker), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
+    await tester.pageBack();
     await tester.pumpAndSettle();
     final bar = find.byType(NavigationBar);
     void checkMenu() {
@@ -736,7 +736,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.explore_outlined));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.navigation_rounded), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
+      await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.volunteer_activism_outlined));
       await tester.pumpAndSettle();

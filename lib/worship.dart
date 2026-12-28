@@ -38,19 +38,26 @@ Widget _figure(int index, double size) => SizedBox.square(
 );
 
 extension _Worship on _AcademyState {
-  String get guideTitle => strings.worshipNamazPurification;
+  String get guideTitle =>
+      t('Namaz & purification', 'നമസ്കാരവും ശുദ്ധിയും', 'الصلاة والطهارة');
   String schoolName(_School school) => switch (school) {
-    _School.general => strings.worshipOverview,
-    _School.shafii => strings.worshipShafiI,
-    _School.hanafi => strings.worshipHanafi,
-    _School.maliki => strings.worshipMaliki,
-    _School.hanbali => strings.worshipHanbali,
+    _School.general => t('Overview', 'പൊതുവിവരം', 'نظرة عامة'),
+    _School.shafii => t('Shafi‘i', 'ശാഫിഈ', 'الشافعي'),
+    _School.hanafi => t('Hanafi', 'ഹനഫി', 'الحنفي'),
+    _School.maliki => t('Maliki', 'മാലികി', 'المالكي'),
+    _School.hanbali => t('Hanbali', 'ഹൻബലി', 'الحنبلي'),
   };
   Widget worshipEntry() => home.panel(
     ListTile(
       leading: _figure(2, 52),
       title: Text(guideTitle, style: titleStyle),
-      subtitle: Text(strings.worshipPrayerTypesFiqhFasting),
+      subtitle: Text(
+        t(
+          'Prayer types · Fiqh · Fasting',
+          'നമസ്കാരങ്ങൾ · ഫിഖ്ഹ് · നോമ്പ്',
+          'أنواع الصلاة · الفقه · الصيام',
+        ),
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         var school = _School.values.firstWhere(
@@ -72,7 +79,9 @@ extension _Worship on _AcademyState {
                   ListTile(
                     leading: _figure(art, 54),
                     title: Text(name, style: titleStyle),
-                    subtitle: Text('${steps.length} ${strings.worshipSteps}'),
+                    subtitle: Text(
+                      '${steps.length} ${t("steps", "ഘട്ടങ്ങൾ", "خطوات")}',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => openGuide(name, steps, sources),
                   ),
@@ -82,7 +91,14 @@ extension _Worship on _AcademyState {
                 padding: const EdgeInsets.all(16),
                 children: [
                   panel([
-                    Text(strings.worshipImamOptional, style: titleStyle),
+                    Text(
+                      t(
+                        'Imam · Optional',
+                        'ഇമാം · ഐച്ഛികം',
+                        'الإمام · اختياري',
+                      ),
+                      style: titleStyle,
+                    ),
                     DropdownButton<_School>(
                       value: school,
                       isExpanded: true,
@@ -101,7 +117,13 @@ extension _Worship on _AcademyState {
                     ),
                   ]),
                   gap,
-                  text(strings.worshipStudyExamplesAwaitingScholarlyReviewAskA),
+                  text(
+                    t(
+                      'Study examples awaiting scholarly review. Ask a qualified teacher about differences and personal circumstances.',
+                      'പണ്ഡിത പരിശോധന പൂർത്തിയായിട്ടില്ല. അഭിപ്രായ വ്യത്യാസങ്ങളും സ്വന്തം സാഹചര്യങ്ങളും പണ്ഡിതനോട് ചോദിക്കുക.',
+                      'أمثلة تعليمية بانتظار المراجعة العلمية. اسأل أهل العلم عن الخلاف وحالتك الخاصة.',
+                    ),
+                  ),
                   gap,
                   studyLink(
                     Icons.menu_book_rounded,
@@ -117,11 +139,17 @@ extension _Worship on _AcademyState {
                   const SizedBox(height: 8),
                   prayerHelpLink(school),
                   gap,
-                  heading(strings.worshipDailyPrayers),
+                  heading(
+                    t(
+                      'Daily prayers',
+                      'അഞ്ചു നേരത്തെ നമസ്കാരം',
+                      'الصلوات الخمس',
+                    ),
+                  ),
                   gap,
                   for (final (i, id) in obligations.indexed)
                     link(
-                      '${strings.prayerLabels[id]} · ${DailyFard.values[i].units}',
+                      '${prayerNames[lang][id]} · ${DailyFard.values[i].units}',
                       i,
                       prayerSteps(
                         DailyFard.values[i].units,
@@ -131,28 +159,28 @@ extension _Worship on _AcademyState {
                       'Quran 4:103 · 2:144 · Bukhari 735, 756, 757, 812, 831, 3370 · Muslim 772, 582, 591 · Quran 2:201 · Abu Dawud 775 · ${schoolReference(school)}${id == 0 ? ' · Abu Dawud 1425 · al-Nawawi, al-Majmuʿ (Qunut)' : ''}',
                     ),
                   link(
-                    strings.worshipJanazah,
+                    t('Janazah', 'ജനാസ', 'صلاة الجنازة'),
                     1,
                     funeralSteps(school),
                     'Bukhari 1333, 1335 · Muslim 963a · ${schoolReference(school)}',
                   ),
                   gap,
-                  heading(strings.worshipPurification),
+                  heading(t('Purification', 'ശുദ്ധി', 'الطهارة')),
                   gap,
                   link(
-                    strings.fiqhWudu,
+                    t('Wudu', 'വുദൂ', 'الوضوء'),
                     6,
                     wuduSteps(school),
                     'Quran 5:6 · Bukhari 159, 185 · Kuwaiti Fiqh Encyclopedia, Wudu’',
                   ),
                   link(
-                    strings.fiqhGhusl,
+                    t('Ghusl', 'കുളി', 'الغسل'),
                     9,
                     ghuslSteps(),
                     'Quran 5:6 · Bukhari 248, 249, 320',
                   ),
                   link(
-                    strings.worshipTayammum,
+                    t('Tayammum', 'തയമ്മും', 'التيمم'),
                     11,
                     drySteps(school),
                     'Quran 5:6 · Bukhari 338 · Kuwaiti Fiqh Encyclopedia 22, Rusgh',
@@ -194,7 +222,7 @@ extension _Worship on _AcademyState {
                     Expanded(child: meter((i + 1) / steps.length)),
                     IconButton(
                       icon: const Icon(Icons.format_list_numbered),
-                      tooltip: strings.worshipSteps2,
+                      tooltip: t('Steps', 'ഘട്ടങ്ങൾ', 'الخطوات'),
                       onPressed: () async {
                         final selected = await showModalBottomSheet<int>(
                           context: context,
@@ -279,7 +307,9 @@ extension _Worship on _AcademyState {
                             end: chapter == 1 ? 7 : 4,
                           ),
                           icon: const Icon(Icons.menu_book),
-                          label: Text(strings.worshipReadListen),
+                          label: Text(
+                            t('Read & listen', 'ഓതുക, കേൾക്കുക', 'اقرأ واستمع'),
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: () => recite(surahStarts[chapter - 1]),
@@ -303,7 +333,7 @@ extension _Worship on _AcademyState {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: strings.worshipPrevious,
+                      tooltip: t('Previous', 'മുമ്പത്തേത്', 'السابق'),
                       onPressed: i == 0 ? null : () => update(() => i--),
                       icon: const Icon(Icons.arrow_back),
                     ),
@@ -313,7 +343,9 @@ extension _Worship on _AcademyState {
                         onPressed: () =>
                             last ? Navigator.pop(context) : update(() => i++),
                         child: Text(
-                          last ? strings.learningFinish : strings.coachNext,
+                          last
+                              ? t('Finish', 'പൂർത്തിയാക്കുക', 'إنهاء')
+                              : t('Next', 'അടുത്തത്', 'التالي'),
                         ),
                       ),
                     ),

@@ -5,14 +5,7 @@ part of 'quran.dart';
 class _RecitationHistory {
   static const prefix = 'q.recitation.v1.';
   static const cursor = '${prefix}cursor';
-  static const dismissed = '${prefix}dismissed';
   final SharedPreferences prefs;
-  bool get isDismissed => prefs.getBool(dismissed) ?? false;
-  int get total => _words.values.fold(0, (sum, words) => sum + words.length);
-  List<FlowPoint> get orderedWords => [
-    for (final id in _words.keys.toList()..sort())
-      for (final word in _words[id]!.toList()..sort()) (id, word),
-  ];
   final scores = <FlowPoint, int>{};
   final attempts = <FlowPoint, int>{};
   final _words = <int, Set<int>>{};
@@ -44,13 +37,10 @@ class _RecitationHistory {
         final rows = jsonDecode(raw);
         if (rows is! List) continue;
         for (final row in rows) {
-          if (row case [int word, var grade, var attempt]
-              when word >= 0 &&
-                  word <= 255 &&
-                  (grade == null ||
-                      (grade is int && grade >= 0 && grade <= 100))) {
+          if (row case [int word, int grade, var attempt]
+              when word >= 0 && word <= 255 && grade >= 0 && grade <= 100) {
             _words.putIfAbsent(id, () => {}).add(word);
-            if (grade is int) scores[(id, word)] = grade;
+            scores[(id, word)] = grade;
             if (attempt is int && attempt >= 0 && attempt <= 100) {
               attempts[(id, word)] = attempt;
             }
@@ -72,27 +62,8 @@ class _RecitationHistory {
     );
   }
 
-  void record(
-    FlowPoint previous,
-    FlowPoint point,
-    Map<FlowPoint, int> grades,
-    List<Passage> verses,
-  ) {
+  void record(FlowPoint point, Map<FlowPoint, int> grades) {
     final changed = <int>{};
-    // Only span forward movement inside this capture. Starting a different
-    // passage or repeating an earlier line must not create artificial gaps.
-    for (int id = previous.$1; id <= point.$1; id++) {
-      if (id != point.$1 && (id < verses.first.id || id > verses.last.id)) {
-        continue;
-      }
-      final first = id == previous.$1 ? previous.$2 : 0;
-      final last = id == point.$1
-          ? point.$2
-          : spokenWords(verses[id - verses.first.id].text(2)).length - 1;
-      for (int word = first; word <= last; word++) {
-        if (_words.putIfAbsent(id, () => {}).add(word)) changed.add(id);
-      }
-    }
     grades.forEach((key, grade) {
       if (scores[key] == grade) return;
       scores[key] = grade;
@@ -100,7 +71,6 @@ class _RecitationHistory {
       changed.add(key.$1);
     });
     changed.forEach(_save);
-    if (changed.isNotEmpty && isDismissed) prefs.remove(dismissed);
     if (last != point) {
       last = point;
       prefs.setString(cursor, '${point.$1}.${point.$2}');
@@ -119,8 +89,7 @@ extension _ReviewActions on _ReadingState {
     final misses = scores.entries.where((e) => e.value < 85).toList();
     final reds = misses.where((e) => e.value < 60).length;
     final orange = misses.length - reds;
-    final total = history.total;
-    final ungraded = total - scores.length;
+    final total = scores.length;
     Widget count(int n, String label, Color color) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -148,46 +117,74 @@ extension _ReviewActions on _ReadingState {
               children: [
                 Expanded(
                   child: Text(
-                    strings.quranRecitationSummary,
+                    t('Recitation summary', 'പാരായണ സംഗ്രഹം', 'ملخص التلاوة'),
                     style: titleStyle,
                   ),
                 ),
                 TextButton(
                   onPressed: closeReview,
-                  child: Text(strings.quranDone2),
+                  child: Text(t('Done', 'പൂർത്തിയായി', 'تم')),
                 ),
               ],
             ),
             if (total == 0)
-              Text(strings.quranNoWordsScoredThisTime)
+              Text(
+                t(
+                  'No words scored this time.',
+                  'ഈ തവണ വാക്കുകൾ വിലയിരുത്താനായില്ല.',
+                  'لم تُقيّم أي كلمة هذه المرة.',
+                ),
+              )
             else ...[
               Wrap(
                 spacing: 16,
                 runSpacing: 6,
                 children: [
                   count(
-                    scores.length - misses.length,
-                    strings.quranGreen,
+                    total - misses.length,
+                    t('green', 'പച്ച', 'أخضر'),
                     MatchBand.veryGreen.fill,
                   ),
-                  count(orange, strings.quranOrange, MatchBand.orange.fill),
-                  count(reds, strings.quranRed, MatchBand.red.fill),
-                  if (ungraded > 0)
-                    count(ungraded, strings.quranAiMissed, muted),
+                  count(
+                    orange,
+                    t('orange', 'ഓറഞ്ച്', 'برتقالي'),
+                    MatchBand.orange.fill,
+                  ),
+                  count(reds, t('red', 'ചുവപ്പ്', 'أحمر'), MatchBand.red.fill),
                 ],
               ),
               const SizedBox(height: 8),
-              if (misses.isNotEmpty)
+              if (misses.isEmpty)
                 Text(
-                  strings.quranTapARedOrOrangeWordTo,
+                  t(
+                    'All $total scored words were green.',
+                    'വിലയിരുത്തിയ $total വാക്കുകളും പച്ചയിലാണ്.',
+                    'كل الكلمات المقيّمة باللون الأخضر ($total).',
+                  ),
+                )
+              else ...[
+                Text(
+                  t(
+                    'Tap a red or orange word to hear it and practice.',
+                    'കേൾക്കാനും പരിശീലിക്കാനും ചുവപ്പോ ഓറഞ്ചോ ഉള്ള വാക്കിൽ തൊടുക.',
+                    'اضغط على كلمة حمراء أو برتقالية لسماعها والتدرّب عليها.',
+                  ),
                   style: const TextStyle(fontSize: 13, color: pine),
                 ),
-              FilledButton.icon(
-                key: const ValueKey('review-list'),
-                onPressed: reviewList,
-                icon: const Icon(Icons.playlist_play_rounded),
-                label: Text('${strings.quranAllWords} · $total'),
-              ),
+                const SizedBox(height: 7),
+                FilledButton.icon(
+                  key: const ValueKey('review-list'),
+                  onPressed: () => reviewList(misses),
+                  icon: const Icon(Icons.playlist_play_rounded),
+                  label: Text(
+                    t(
+                      'Review words · ${misses.length} / $total',
+                      'വാക്കുകൾ പരിശീലിക്കാം · ${misses.length} / $total',
+                      'مراجعة الكلمات · ${misses.length} / $total',
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
@@ -195,8 +192,8 @@ extension _ReviewActions on _ReadingState {
     );
   }
 
-  Future<void> reviewList() async {
-    final rows = history.orderedWords;
+  Future<void> reviewList(List<MapEntry<FlowPoint, int>> rows) async {
+    rows.sort((a, b) => a.value.compareTo(b.value));
     final cache = <int, Future<List<String>>>{};
     Future<List<String>> words(int id) async {
       final passage = (await lib.widget.corpus.ref(surah(id), ayah(id))).first;
@@ -213,33 +210,23 @@ extension _ReviewActions on _ReadingState {
             height: MediaQuery.sizeOf(sheetContext).height * .65,
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(strings.quranAllWords, style: titleStyle),
-                      ),
-                      TextButton(
-                        key: const ValueKey('review-done'),
-                        onPressed: () {
-                          Navigator.pop(sheetContext);
-                          closeReview();
-                        },
-                        child: Text(strings.quranDone2),
-                      ),
-                    ],
+                Text(
+                  t(
+                    'Words to practice',
+                    'പരിശീലിക്കാനുള്ള വാക്കുകൾ',
+                    'كلمات للتدريب',
                   ),
+                  style: titleStyle,
                 ),
                 gap,
                 Expanded(
                   child: ListView.builder(
                     itemCount: rows.length,
                     itemBuilder: (_, i) {
-                      final point = rows[i];
-                      final grade = history.scores[point];
+                      final entry = rows[i];
+                      final point = entry.key;
                       final (id, index) = point;
-                      final band = grade == null ? null : matchBand(grade);
+                      final band = matchBand(entry.value);
                       final last = attempts[point];
                       return FutureBuilder<List<String>>(
                         future: cache.putIfAbsent(id, () => words(id)),
@@ -251,12 +238,9 @@ extension _ReviewActions on _ReadingState {
                           return ListTile(
                             key: ValueKey(('review', point)),
                             leading: CircleAvatar(
-                              backgroundColor:
-                                  band?.fill ?? const Color(0xffe9edee),
-                              foregroundColor: band?.text ?? muted,
-                              child: grade == null
-                                  ? const Icon(Icons.hearing_disabled_rounded)
-                                  : FittedBox(child: Text('$grade%')),
+                              backgroundColor: band.fill,
+                              foregroundColor: band.text,
+                              child: FittedBox(child: Text('${entry.value}%')),
                             ),
                             title: Text(
                               word ?? '…',
@@ -267,7 +251,7 @@ extension _ReviewActions on _ReadingState {
                               ),
                             ),
                             subtitle: Text(
-                              '${grade == null ? "${strings.quranAiMissed}  ·  " : ""}${reference(id)}  ·  ${strings.quranWord2} ${index + 1}${last == null ? "" : "    ↻ $last%"}',
+                              '${reference(id)}  ·  ${t("Word", "വാക്ക്", "الكلمة")} ${index + 1}${last == null ? "" : "    ↻ $last%"}',
                             ),
                             trailing: const Icon(
                               Icons.volume_up_rounded,
@@ -295,7 +279,7 @@ extension _ReviewActions on _ReadingState {
 
   Future<void> practiceWord(FlowPoint point, String word) async {
     final score = history.scores[point];
-    if (!reviewing) return;
+    if (!reviewing || score == null || score >= 85) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -312,7 +296,7 @@ class _WordPractice extends StatefulWidget {
   final _ReadingState reader;
   final FlowPoint point;
   final String word;
-  final int? score;
+  final int score;
   const _WordPractice({
     required this.reader,
     required this.point,
@@ -381,7 +365,11 @@ class _WordPracticeState extends State<_WordPractice> {
     setState(() {
       state = _Attempt.ready;
       if (!played) {
-        message = reader.strings.quranDownloadTheAlafasySurahOrInstallAn;
+        message = reader.t(
+          'Download the Alafasy surah or install an offline Arabic voice for playback.',
+          'അലഫാസിയുടെ സൂറയോ ഓഫ്‌ലൈൻ അറബി ശബ്ദമോ ഡൗൺലോഡ് ചെയ്യുക.',
+          'نزّل السورة بصوت العفاسي أو ثبّت صوتًا عربيًا محليًا.',
+        );
       }
     });
   }
@@ -389,7 +377,7 @@ class _WordPracticeState extends State<_WordPractice> {
   Future<void> practice() async {
     if (state != _Attempt.ready) return;
     final token = ++generation;
-    final strings = reader.strings;
+    final t = reader.t;
     setState(() {
       state = _Attempt.checking;
       message = null;
@@ -398,7 +386,11 @@ class _WordPracticeState extends State<_WordPractice> {
       final permitted = await speech.invokeMethod<bool>('permission');
       if (!active(token)) return;
       if (permitted != true) {
-        message = strings.quranMicrophoneAccessNeeded;
+        message = t(
+          'Microphone access needed',
+          'മൈക്ക് അനുമതി വേണം',
+          'اسمح باستخدام الميكروفون',
+        );
         return;
       }
       setState(() => state = _Attempt.recording);
@@ -423,7 +415,11 @@ class _WordPracticeState extends State<_WordPractice> {
       reader.history.practice(widget.point, value);
     } catch (_) {
       if (active(token)) {
-        message = strings.quranNoClearMatchTryTheWordAgain;
+        message = t(
+          'No clear match. Try the word again.',
+          'വ്യക്തമായില്ല. വീണ്ടും ഓതുക.',
+          'لم تتضح الكلمة. حاول مجددًا.',
+        );
       }
     } finally {
       if (mounted && token == generation) {
@@ -434,7 +430,7 @@ class _WordPracticeState extends State<_WordPractice> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = reader.strings;
+    final t = reader.t;
     final last = reader.attempts[widget.point];
     final ready = state == _Attempt.ready;
     Widget badge(String label, int score) {
@@ -461,7 +457,7 @@ class _WordPracticeState extends State<_WordPractice> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '${reference(widget.point.$1)}   ·   ${strings.quranWord2} ${widget.point.$2 + 1}',
+              '${reference(widget.point.$1)}   ·   ${t("Word", "വാക്ക്", "الكلمة")} ${widget.point.$2 + 1}',
               style: titleStyle,
             ),
             Text(
@@ -476,22 +472,15 @@ class _WordPracticeState extends State<_WordPractice> {
               spacing: 10,
               runSpacing: 6,
               children: [
-                if (widget.score case final int score)
-                  badge(strings.quranOriginal, score)
-                else
-                  Text(
-                    strings.quranAiMissed,
-                    style: const TextStyle(
-                      color: muted,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                if (last != null) badge(strings.quranPractice, last),
+                badge(t('Original', 'ആദ്യം', 'الأصل'), widget.score),
+                if (last != null)
+                  badge(t('Practice', 'പരിശീലനം', 'المحاولة'), last),
               ],
             ),
             gap,
             if (state == _Attempt.recording) VoiceMeter(reader.lang),
-            if (state == _Attempt.playing) Text(strings.quranPlayingExample),
+            if (state == _Attempt.playing)
+              Text(t('Playing example…', 'കേൾക്കുക…', 'استمع للمثال…')),
             if (state == _Attempt.checking) const LinearProgressIndicator(),
             if (message != null) Text(message!, textAlign: TextAlign.center),
             gap,
@@ -502,21 +491,23 @@ class _WordPracticeState extends State<_WordPractice> {
                 OutlinedButton.icon(
                   onPressed: ready ? play : null,
                   icon: const Icon(Icons.volume_up_rounded),
-                  label: Text(strings.quranReplay),
+                  label: Text(t('Replay', 'വീണ്ടും കേൾക്കുക', 'إعادة')),
                 ),
                 FilledButton.icon(
                   key: const ValueKey('practice-word'),
                   onPressed: ready ? practice : cancel,
                   icon: Icon(ready ? Icons.mic : Icons.stop),
                   label: Text(
-                    ready ? strings.quranPractice2 : strings.quranStop,
+                    ready
+                        ? t('Practice', 'പരിശീലിക്കുക', 'تدرّب')
+                        : t('Stop', 'നിർത്തുക', 'توقف'),
                   ),
                 ),
               ],
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(strings.quranDone2),
+              child: Text(t('Done', 'പൂർത്തിയായി', 'تم')),
             ),
           ],
         ),

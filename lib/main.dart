@@ -5,15 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'app_language.dart';
 import 'arabic_font.dart';
 import 'assistant.dart';
 import 'corpus.dart';
 import 'daily.dart';
-import 'l10n/generated/app_localizations.dart';
 import 'languages.dart';
 import 'launch_splash.dart';
-import 'localized_content.dart';
 import 'mentions.dart';
 import 'model.dart';
 import 'ornament.dart';
@@ -30,35 +27,21 @@ const pine = Color(0xff104e43),
     paper = Color(0xfff6f6f0),
     ink = Color(0xff173c33);
 
-class Prime extends StatefulWidget {
+class Prime extends StatelessWidget {
   final bool download;
   final bool showSplash;
 
   const Prime({super.key, this.download = true, this.showSplash = false});
 
   @override
-  State<Prime> createState() => _PrimeState();
-}
-
-class _PrimeState extends State<Prime> {
-  AppLanguage language = AppLanguage.english;
-
-  @override
   Widget build(BuildContext context) => MaterialApp(
-    locale: language.locale,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
     debugShowCheckedModeBanner: false,
     builder: (_, child) => ArabicFontScope(
-      child: widget.showSplash ? LaunchSplash(child: child!) : child!,
+      child: showSplash ? LaunchSplash(child: child!) : child!,
     ),
     title: 'Muslim Prime',
     theme: _buildTheme(),
-    home: Home(
-      download: widget.download,
-      language: language,
-      onLanguage: (value) => setState(() => language = value),
-    ),
+    home: Home(download: download),
   );
 
   ThemeData _buildTheme() => ThemeData(
@@ -112,14 +95,7 @@ class _PrimeState extends State<Prime> {
 class Home extends StatefulWidget {
   final bool download;
 
-  final AppLanguage language;
-  final ValueChanged<AppLanguage>? onLanguage;
-  const Home({
-    super.key,
-    required this.download,
-    this.language = AppLanguage.english,
-    this.onLanguage,
-  });
+  const Home({super.key, required this.download});
 
   @override
   State<Home> createState() => _HomeState();
@@ -136,7 +112,13 @@ class _HomeState extends State<Home> {
 
   Future<void> focusPassage(Passage source) async {
     if (busy) {
-      message(strings.mainFinishYourQuestionFirst);
+      message(
+        t(
+          'Finish your question first',
+          'ചോദ്യം പൂർത്തിയാക്കുക',
+          'أكمل سؤالك أولا',
+        ),
+      );
       return;
     }
     await stop();
@@ -150,9 +132,7 @@ class _HomeState extends State<Home> {
 
   final input = TextEditingController();
   final scroll = ScrollController();
-  int get lang => widget.language.contentIndex;
-  AppLocalizations get strings => widget.language.strings;
-  int filter = 0;
+  int lang = 0, filter = 0;
   double progress = 0;
   bool failed = false, busy = false, submitted = false;
   String? pendingQuestion;
@@ -191,6 +171,7 @@ class _HomeState extends State<Home> {
 
   Encoder? encoder;
 
+  String t(String en, String ml, String ar) => [en, ml, ar][lang];
   @override
   void initState() {
     super.initState();
@@ -249,7 +230,11 @@ class _HomeState extends State<Home> {
   Corpus? corpus;
   MentionResult? mentions;
   bool countUnavailable = false;
-  String get countHelp => strings.mainICouldnTMatchOneNameFor;
+  String get countHelp => t(
+    'I couldn’t match one name for a whole-Quran count. Try the name in Arabic or another spelling.',
+    'ഖുർആനിലുടനീളം എണ്ണാൻ ഒരു പേര് തിരിച്ചറിയാനായില്ല. അറബിയിലോ മറ്റൊരു അക്ഷരവിന്യാസത്തിലോ ചോദിക്കുക.',
+    'لم أتمكن من تحديد اسم واحد لعدّه في القرآن كله. جرّب كتابة الاسم بالعربية أو بتهجئة أخرى.',
+  );
   late final Future<Corpus> libraryReady = Corpus.load();
   List<Passage> hits = [];
   String? speechPath;
@@ -266,7 +251,9 @@ class _HomeState extends State<Home> {
       update(() => corpus = c);
     } catch (e) {
       if (mounted) {
-        message(strings.libraryUnavailable);
+        message(
+          t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
+        );
       }
     }
   }
@@ -304,7 +291,13 @@ class _HomeState extends State<Home> {
       if (ok == true) return;
     } catch (_) {}
     if (mounted) {
-      message(strings.mainInstallAnOfflineLanguagesLVoiceIn(languages[l]));
+      message(
+        t(
+          'Install an offline ${languages[l]} voice in Android text-to-speech settings.',
+          'Android ക്രമീകരണങ്ങളിൽ ${languages[l]} ശബ്ദം ഡൗൺലോഡ് ചെയ്യുക.',
+          'نزّل صوت ${languages[l]} من إعدادات تحويل النص إلى كلام.',
+        ),
+      );
     }
   }
 
@@ -317,7 +310,13 @@ class _HomeState extends State<Home> {
     await stop();
     if (await speech.invokeMethod<bool>('permission') != true) {
       if (mounted) {
-        message(strings.mainMicrophonePermissionNeeded);
+        message(
+          t(
+            'Microphone permission needed',
+            'മൈക്ക് അനുമതി ആവശ്യമാണ്',
+            'اسمح باستخدام الميكروفون',
+          ),
+        );
       }
       return;
     }
@@ -350,27 +349,26 @@ class _HomeState extends State<Home> {
           recording = false;
           busy = false;
         });
-        message(strings.mainNoClearSpeechTryAgain);
+        message(
+          t(
+            'No clear speech. Try again.',
+            'വീണ്ടും സംസാരിക്കുക',
+            'حاول التحدث مجددًا',
+          ),
+        );
       }
     }
   }
 
   Future<void> search({bool spoken = false}) async {
     if (busy || input.text.trim().isEmpty) return;
-    final question = input.text.trim();
-    // The offline corpus indexes the original example in its content language.
-    final raw =
-        examples
-            .where((r) => strings.contentLabel(r.$2[lang]) == question)
-            .firstOrNull
-            ?.$2[lang] ??
-        question;
+    final raw = input.text.trim();
     input.clear();
     FocusScope.of(context).unfocus();
     if (scroll.hasClients) scroll.jumpTo(0);
     update(() {
       busy = true;
-      pendingQuestion = question;
+      pendingQuestion = raw;
     });
     try {
       await stop();
@@ -453,9 +451,11 @@ class _HomeState extends State<Home> {
           result = await generate(
             modelPath!,
             explain
-                ? widget.language.content == null
-                      ? 'Explain this passage'
-                      : strings.mainExplainThisPassage
+                ? t(
+                    'Explain this passage',
+                    'ഈ ഭാഗം വിശദീകരിക്കുക',
+                    'اشرح هذا النص',
+                  )
                 : raw,
             explain ? [found.first] : found,
             lang,
@@ -468,8 +468,8 @@ class _HomeState extends State<Home> {
       }
       if (!mounted) return;
       abstained = shouldWrite && result == null;
-      questions.remove(question);
-      questions.insert(0, question);
+      questions.remove(raw);
+      questions.insert(0, raw);
       if (questions.length > 8) questions.removeLast();
       countUnavailable = counting && count == null;
       mentions = count;
@@ -496,7 +496,11 @@ class _HomeState extends State<Home> {
         final text = explain && detail.isNotEmpty
             ? detail
             : (first == null
-                  ? strings.mainNoSupportedAnswer
+                  ? t(
+                      'No supported answer.',
+                      'ഈ ചോദ്യത്തിന് ഉത്തരമില്ല.',
+                      'لا توجد إجابة مدعومة.',
+                    )
                   : first.text(lang).isNotEmpty
                   ? first.text(lang)
                   : first.text(2));
@@ -506,8 +510,8 @@ class _HomeState extends State<Home> {
       if (mounted) {
         update(() => busy = false);
         pendingQuestion = null;
-        input.text = question;
-        message(strings.mainSearchUnavailable);
+        input.text = raw;
+        message(t('Search unavailable', 'തിരയാൻ കഴിഞ്ഞില്ല', 'تعذر البحث'));
       }
     }
   }
@@ -567,7 +571,9 @@ class _HomeState extends State<Home> {
             ),
             link('QuranEnc', Uri.parse('https://quranenc.com/')),
             heading('HadeethEnc.com'),
-            paragraph(strings.hadithEditionNote),
+            paragraph(
+              'Arabic 2026-10-14 · English and Malayalam 2026-06-02. Only reports graded صحيح in the Arabic edition. HadeethEnc IDs are separate from Bukhari numbers.',
+            ),
             link('HadeethEnc', Uri.parse('https://hadeethenc.com/')),
             link(
               'Quranic Arabic Corpus · Kais Dukes, v0.4',
@@ -616,7 +622,11 @@ class _HomeState extends State<Home> {
       style: const TextStyle(fontSize: 17, height: 1.65, color: ink),
     ),
   );
-  String get noEvidence => strings.mainICouldnTVerifyAnAnswerFrom;
+  String get noEvidence => t(
+    'I couldn’t verify an answer from these sources.',
+    'ഈ സ്രോതസ്സുകളിൽ നിന്ന് ഉത്തരം സ്ഥിരീകരിക്കാനായില്ല.',
+    'لم أتمكن من توثيق إجابة من هذه المصادر.',
+  );
   Widget answer(Grounded reply, Passage passage, {bool pinned = false}) => Card(
     margin: EdgeInsets.zero,
     elevation: 0,
@@ -629,13 +639,21 @@ class _HomeState extends State<Home> {
         children: [
           Row(
             children: [
-              Expanded(child: heading(strings.mainAiAnswer)),
+              Expanded(
+                child: heading(
+                  t(
+                    'AI answer',
+                    'AI തിരഞ്ഞെടുത്ത ഭാഗം',
+                    'نص اختاره الذكاء الاصطناعي',
+                  ),
+                ),
+              ),
               IconButton(
-                tooltip: strings.mainCopyWithSource,
+                tooltip: t('Copy with source', 'പകർത്തുക', 'نسخ مع المصدر'),
                 onPressed: () => Clipboard.setData(
                   ClipboardData(
                     text:
-                        "${lang == 0 ? '${reply.explanation}\n' : ''}“${reply.quote}”\n${strings.sourceLabel(passage)} · ${passage.link(lang)}",
+                        "${lang == 0 ? '${reply.explanation}\n' : ''}“${reply.quote}”\n${passage.label} · ${passage.link(lang)}",
                   ),
                 ),
                 icon: const Icon(Icons.copy_rounded, size: 19),
@@ -660,8 +678,8 @@ class _HomeState extends State<Home> {
               children: [
                 Text(
                   pinned
-                      ? strings.sourceLabel(passage)
-                      : '[${reply.index + 1}] ${strings.sourceLabel(passage)}',
+                      ? passage.label
+                      : '[${reply.index + 1}] ${passage.label}',
                   style: const TextStyle(
                     color: pine,
                     fontWeight: FontWeight.w700,
@@ -688,10 +706,22 @@ class _HomeState extends State<Home> {
             TextButton.icon(
               onPressed: busy ? null : () => focusPassage(passage),
               icon: const Icon(Icons.auto_awesome, size: 16),
-              label: Text(strings.mainAskAboutThisPassage),
+              label: Text(
+                t(
+                  'Ask about this passage',
+                  'ഇതിനെക്കുറിച്ച് ചോദിക്കൂ',
+                  'اسأل عن النص',
+                ),
+              ),
             ),
           const SizedBox(height: 12),
-          Text(strings.mainAiExplanationsCanBeWrongCheckThe),
+          Text(
+            t(
+              'AI explanations can be wrong. Check the full passage below.',
+              'താഴെയുള്ള തെളിവുകൾ പരിശോധിക്കുക.',
+              'راجع النصوص المرقمة أدناه.',
+            ),
+          ),
         ],
       ),
     ),
@@ -700,7 +730,9 @@ class _HomeState extends State<Home> {
     if (modelPath != null) {
       return SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: Text(strings.mainOfflineAiAnswers),
+        title: Text(
+          t('Offline AI answers', 'ഓഫ്‌ലൈൻ AI മറുപടി', 'إجابات ذكية دون اتصال'),
+        ),
         subtitle: const Text('Qwen3 · 1.7B'),
         value: enabled,
         onChanged: busy ? null : (v) => update(() => enabled = v),
@@ -711,7 +743,7 @@ class _HomeState extends State<Home> {
         children: [
           Text(
             modelProgress == 0
-                ? strings.mainCheckingModel
+                ? t('Checking model…', 'പരിശോധിക്കുന്നു…', 'جارٍ التحقق…')
                 : 'Qwen3 · ${(modelProgress * 100).round()}%',
           ),
           LinearProgressIndicator(
@@ -725,8 +757,16 @@ class _HomeState extends State<Home> {
       icon: const Icon(Icons.download_outlined),
       label: Text(
         modelFailed
-            ? strings.mainRetryAiDownload111Gb
-            : strings.mainDownloadOfflineAi111Gb,
+            ? t(
+                'Retry AI download · 1.11 GB',
+                'വീണ്ടും ശ്രമിക്കുക · 1.11 GB',
+                'إعادة المحاولة · 1.11 GB',
+              )
+            : t(
+                'Download offline AI · 1.11 GB',
+                'ഓഫ്‌ലൈൻ AI ഡൗൺലോഡ് · 1.11 GB',
+                'تنزيل الذكاء الاصطناعي · 1.11 GB',
+              ),
       ),
     );
   }
@@ -740,7 +780,6 @@ class _HomeState extends State<Home> {
       voicePath: () => busy ? null : speechPath,
       ask: focusPassage,
       lang: lang,
-      language: widget.language,
       corpus: corpus,
       study: study(ready, rows),
       speak: speak,
@@ -752,8 +791,8 @@ class _HomeState extends State<Home> {
     );
   }
 
-  void changeLanguage(AppLanguage language) => update(() {
-    widget.onLanguage?.call(language);
+  void changeLanguage(int i) => update(() {
+    lang = i;
     submitted = false;
     hits = [];
     response = null;
@@ -783,7 +822,14 @@ class _HomeState extends State<Home> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (recording) Text(strings.mainListeningTapStopToFinish),
+        if (recording)
+          Text(
+            t(
+              'Listening… Tap stop to finish',
+              'കേൾക്കുന്നു…',
+              'جارٍ الاستماع…',
+            ),
+          ),
         TextField(
           controller: field,
           readOnly: busy,
@@ -796,8 +842,16 @@ class _HomeState extends State<Home> {
             fillColor: Colors.white,
             hintMaxLines: 1,
             hintText: onHeard != null
-                ? strings.mainAskAboutThisText
-                : strings.mainAskAQuestionOrEnter2183,
+                ? t(
+                    'Ask about this text',
+                    'ഈ ഭാഗത്തെക്കുറിച്ച് ചോദിക്കൂ',
+                    'اسأل عن هذا النص',
+                  )
+                : t(
+                    'Ask a question or enter 2:183',
+                    'ചോദ്യമോ 2:183 പോലുള്ള ആയത്തോ',
+                    'اكتب سؤالًا أو مرجعًا مثل 2:183',
+                  ),
             border: OutlineInputBorder(
               borderSide: BorderSide.none,
               borderRadius: BorderRadius.circular(15),
@@ -815,7 +869,7 @@ class _HomeState extends State<Home> {
                 : null,
             suffixIcon: IconButton(
               onPressed: busy ? null : submit,
-              tooltip: strings.search,
+              tooltip: t('Search', 'തിരയുക', 'بحث'),
               icon: busy
                   ? const Padding(
                       padding: EdgeInsets.all(8),
@@ -833,7 +887,7 @@ class _HomeState extends State<Home> {
   );
   Widget study(bool ready, Iterable<(bool, List<String>)> rows) {
     return Directionality(
-      textDirection: Directionality.of(context),
+      textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
       child: SafeArea(
         bottom: false,
         child: Center(
@@ -860,24 +914,37 @@ class _HomeState extends State<Home> {
                       ),
                       if (submitted)
                         IconButton(
-                          tooltip: strings.mainNewQuestion,
+                          tooltip: t(
+                            'New question',
+                            'പുതിയ ചോദ്യം',
+                            'سؤال جديد',
+                          ),
                           onPressed: busy
                               ? null
                               : () {
                                   stop();
-                                  changeLanguage(widget.language);
+                                  changeLanguage(lang);
                                   scroll.jumpTo(0);
                                 },
                           icon: const Icon(Icons.edit_square, size: 20),
                         ),
                       IconButton(
-                        tooltip: strings.stopAudio,
+                        tooltip: t('Stop audio', 'നിർത്തുക', 'إيقاف'),
                         onPressed: stop,
                         icon: const Icon(Icons.stop_circle_outlined, size: 21),
                       ),
-                      LanguagePicker(
-                        widget.language,
-                        busy ? null : changeLanguage,
+                      DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: lang,
+                          items: [
+                            for (int i = 0; i < 3; i++)
+                              DropdownMenuItem(
+                                value: i,
+                                child: Text(languages[i]),
+                              ),
+                          ],
+                          onChanged: busy ? null : (i) => changeLanguage(i!),
+                        ),
                       ),
                     ],
                   ),
@@ -890,10 +957,16 @@ class _HomeState extends State<Home> {
                     children: [
                       if (!submitted && !busy) ...[
                         _Intro(
-                          strings.mainQuranHadith,
-                          widget.language.content == null
-                              ? strings.studyLanguageNotice
-                              : strings.mainAskWhatAPassageMeansCheckThe,
+                          t(
+                            'Quran & Hadith',
+                            'ഖുർആനും ഹദീസും',
+                            'القرآن والحديث',
+                          ),
+                          t(
+                            'Ask what a passage means. Check the exact words behind each answer.',
+                            'അർത്ഥം ചോദിക്കൂ. ഓരോ മറുപടിയുടെയും ഉറവിടം വായിക്കൂ.',
+                            'اسأل عن معنى النص وراجع الدليل لكل إجابة.',
+                          ),
                           statusLabel,
                         ),
                         if (Platform.isAndroid &&
@@ -909,8 +982,16 @@ class _HomeState extends State<Home> {
                       if (busy && !recording)
                         _Working(
                           writing
-                              ? strings.mainReadingThePassages
-                              : strings.mainSearchingOffline,
+                              ? t(
+                                  'Reading the passages…',
+                                  'വായിക്കുന്നു…',
+                                  'جارٍ قراءة النصوص…',
+                                )
+                              : t(
+                                  'Searching offline…',
+                                  'തിരയുന്നു…',
+                                  'جارٍ البحث…',
+                                ),
                         ),
                       if (submitted && questions.isNotEmpty)
                         _Question(questions.first),
@@ -918,15 +999,7 @@ class _HomeState extends State<Home> {
                         if (mentions != null)
                           Row(
                             children: [
-                              Expanded(
-                                child: heading(
-                                  strings.studyNameOccursTotalTimesInTheArabic(
-                                    mentions!.name,
-                                    mentions!.total,
-                                    mentions!.refs.length,
-                                  ),
-                                ),
-                              ),
+                              Expanded(child: heading(mentions!.answer(lang))),
                               IconButton(
                                 onPressed: () =>
                                     speak(mentions!.answer(lang), lang),
@@ -942,12 +1015,22 @@ class _HomeState extends State<Home> {
                           paragraph(noEvidence)
                         else if (hits.isEmpty)
                           paragraph(
-                            strings.mainNoSupportedAnswerPleaseChooseAQuran,
+                            t(
+                              'No supported answer. Please choose a Quran or hadith question from the library.',
+                              'ഈ ചോദ്യത്തിന് ഇവിടെ ഉത്തരമില്ല. താഴെയുള്ള ഖുർആൻ, ഹദീസ് ചോദ്യങ്ങളിൽ നിന്ന് തിരഞ്ഞെടുക്കുക.',
+                              'لا توجد إجابة مدعومة هنا. اختر سؤالًا من مكتبة القرآن والحديث.',
+                            ),
                           ),
                         const SizedBox(height: 16),
                       ],
                       if (hits.isNotEmpty) ...[
-                        heading(strings.mainRelatedPassages),
+                        heading(
+                          t(
+                            'Related passages',
+                            'ബന്ധപ്പെട്ട ഭാഗങ്ങൾ',
+                            'نصوص ذات صلة',
+                          ),
+                        ),
                         if (response == null && mentions == null)
                           Wrap(
                             spacing: 8,
@@ -955,16 +1038,22 @@ class _HomeState extends State<Home> {
                               if (hits.first.note(lang).isNotEmpty)
                                 ActionChip(
                                   avatar: const Icon(Icons.volume_up_outlined),
-                                  label: Text(strings.mainExplanation),
+                                  label: Text(
+                                    t('Explanation', 'വിശദീകരണം', 'الشرح'),
+                                  ),
                                   onPressed: () =>
                                       speak(hits.first.note(lang), lang),
                                 ),
                               ActionChip(
-                                label: Text(strings.coachNext),
+                                label: Text(t('Next', 'അടുത്തത്', 'التالي')),
                                 onPressed: busy
                                     ? null
                                     : () {
-                                        input.text = strings.coachNext;
+                                        input.text = t(
+                                          'Next',
+                                          'അടുത്തത്',
+                                          'التالي',
+                                        );
                                         search();
                                       },
                               ),
@@ -998,21 +1087,33 @@ class _HomeState extends State<Home> {
                                       update(() => hits = [...hits, ...page]);
                                     }
                                   },
-                            child: Text(strings.mainMoreVerses),
+                            child: Text(
+                              t(
+                                'More verses',
+                                'കൂടുതൽ ആയത്തുകൾ',
+                                'المزيد من الآيات',
+                              ),
+                            ),
                           ),
                         const SizedBox(height: 12),
                       ],
 
                       if (!submitted && !busy) ...[
-                        heading(strings.mainExampleQuestions),
+                        heading(
+                          t(
+                            'Example questions',
+                            'മാതൃകാ ചോദ്യങ്ങൾ',
+                            'أمثلة على الأسئلة',
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           children: [
                             for (final (i, name) in [
-                              strings.all,
-                              strings.quran,
-                              strings.hadith,
+                              t('All', 'എല്ലാം', 'الكل'),
+                              t('Quran', 'ഖുർആൻ', 'القرآن'),
+                              t('Hadith', 'ഹദീസ്', 'الحديث'),
                             ].indexed)
                               ChoiceChip(
                                 label: Text(name),
@@ -1038,11 +1139,11 @@ class _HomeState extends State<Home> {
                             ),
                             enabled: !busy,
                             onTap: () {
-                              input.text = strings.contentLabel(r.$2[lang]);
+                              input.text = r.$2[lang];
                               search();
                             },
                             title: Text(
-                              strings.contentLabel(r.$2[lang]),
+                              r.$2[lang],
                               style: const TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: ink,
@@ -1059,8 +1160,11 @@ class _HomeState extends State<Home> {
                         ],
                         const SizedBox(height: 14),
                         Text(
-                          strings
-                              .mainStudySummariesOnlyForPersonalRulingsConsult,
+                          t(
+                            'Study summaries only. For personal rulings, consult a qualified scholar.',
+                            'പഠനത്തിനുള്ള സംഗ്രഹങ്ങൾ മാത്രം. വ്യക്തിഗത മതവിധികൾക്ക് പണ്ഡിതനെ സമീപിക്കുക.',
+                            'ملخصات للدراسة فقط. استشر عالمًا مؤهلًا للفتاوى الشخصية.',
+                          ),
                         ),
                       ],
                       const SizedBox(height: 16),
@@ -1070,14 +1174,26 @@ class _HomeState extends State<Home> {
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: busy ? null : chaptersSheet,
-                                child: Text(strings.mainQuran6236),
+                                child: Text(
+                                  t(
+                                    'Quran · 6,236',
+                                    'ഖുർആൻ · 6,236',
+                                    'القرآن · ٦٢٣٦',
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: OutlinedButton(
                                 onPressed: busy ? null : () => browse(0),
-                                child: Text(strings.mainHadith3213),
+                                child: Text(
+                                  t(
+                                    'Hadith · 3,213',
+                                    'ഹദീസ് · 3,213',
+                                    'الحديث · ٣٢١٣',
+                                  ),
+                                ),
                               ),
                             ),
                             IconButton(
@@ -1088,7 +1204,13 @@ class _HomeState extends State<Home> {
                         ),
                         if (questions.isNotEmpty)
                           ExpansionTile(
-                            title: Text(strings.mainRecentQuestions),
+                            title: Text(
+                              t(
+                                'Recent questions',
+                                'മുൻ ചോദ്യങ്ങൾ',
+                                'الأسئلة الأخيرة',
+                              ),
+                            ),
                             children: [
                               for (final q in questions)
                                 ListTile(
@@ -1105,7 +1227,13 @@ class _HomeState extends State<Home> {
                       ],
 
                       ExpansionTile(
-                        title: Text(strings.mainOfflineSettings),
+                        title: Text(
+                          t(
+                            'Offline settings',
+                            'ഓഫ്‌ലൈൻ ക്രമീകരണങ്ങൾ',
+                            'إعدادات دون اتصال',
+                          ),
+                        ),
                         leading: const Icon(Icons.tune),
                         children: [
                           if (Platform.isAndroid &&
@@ -1126,13 +1254,24 @@ class _HomeState extends State<Home> {
                                       Expanded(
                                         child: Text(
                                           recording
-                                              ? strings
-                                                    .mainListeningTapStopToFinish
+                                              ? t(
+                                                  'Listening… Tap stop to finish',
+                                                  'കേൾക്കുന്നു…',
+                                                  'جارٍ الاستماع…',
+                                                )
                                               : voiceFailed
-                                              ? strings.mainVoiceUnavailable
+                                              ? t(
+                                                  'Voice unavailable',
+                                                  'ശബ്ദം ലഭ്യമല്ല',
+                                                  'الصوت غير متاح',
+                                                )
                                               : speechPath == null
                                               ? 'Whisper · 32.2 MB · ${(speechProgress * 100).round()}%'
-                                              : strings.mainTapTheMicToAsk,
+                                              : t(
+                                                  'Tap the mic to ask',
+                                                  'സംസാരിക്കാൻ മൈക്ക് അമർത്തുക',
+                                                  'اضغط على الميكروفون للسؤال',
+                                                ),
                                           style: const TextStyle(
                                             color: Colors.white,
                                           ),
@@ -1173,11 +1312,22 @@ class _HomeState extends State<Home> {
                                     Expanded(
                                       child: Text(
                                         ready
-                                            ? strings.mainOfflineSearchReady
+                                            ? t(
+                                                'Offline search ready',
+                                                'ഓഫ്‌ലൈൻ തിരച്ചിൽ സജ്ജം',
+                                                'البحث متاح دون اتصال',
+                                              )
                                             : failed
-                                            ? strings
-                                                  .mainDownloadFailedLibraryAvailable
-                                            : strings.mainPreparingSearch232Mb,
+                                            ? t(
+                                                'Download failed · Library available',
+                                                'ഡൗൺലോഡ് പരാജയപ്പെട്ടു',
+                                                'تعذر التنزيل، المكتبة متاحة',
+                                              )
+                                            : t(
+                                                'Preparing search · 23.2 MB',
+                                                'തയ്യാറാക്കുന്നു · 23.2 MB',
+                                                'جارٍ إعداد البحث · 23.2 MB',
+                                              ),
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 13,
@@ -1211,6 +1361,6 @@ class _HomeState extends State<Home> {
   }
 
   String get statusLabel => modelPath != null && enabled
-      ? strings.mainOnDeviceAi
-      : strings.mainLibrarySearch;
+      ? t('On-device AI', 'ഓഫ്‌ലൈൻ AI', 'ذكاء محلي')
+      : t('Library search', 'തിരയൽ', 'بحث في المكتبة');
 }

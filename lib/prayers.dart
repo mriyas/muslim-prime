@@ -47,13 +47,7 @@ class Schedule {
     return (0, times(dayPlus(now, 1)).first);
   }
 
-  List<Map<String, Object>> events(
-    DateTime now,
-    int lang,
-    int mask,
-    int lead, {
-    List<String>? names,
-  }) {
+  List<Map<String, Object>> events(DateTime now, int lang, int mask, int lead) {
     final result = <Map<String, Object>>[];
     for (int d = 0; d < 35; d++) {
       try {
@@ -67,8 +61,7 @@ class Schedule {
             if (at.isAfter(now)) {
               result.add({
                 'at': at.millisecondsSinceEpoch,
-                'title':
-                    '${(names ?? prayerNames[lang])[i]} · ${clockTime(time)}',
+                'title': '${prayerNames[lang][i]} · ${clockTime(time)}',
                 'alert': enabled,
                 'early': minutes > 0,
               });
@@ -87,15 +80,13 @@ class Schedule {
   }
 }
 
-String hijri(DateTime date, int adjustment, int lang, {List<String>? months}) {
+String hijri(DateTime date, int adjustment, int lang) {
   final h = HijriCalendar.fromDate(dayPlus(date, adjustment));
-  final month =
-      months?[h.hMonth - 1] ??
-      [
-        h.longMonthName,
-        'മുഹറം സഫർ റബീഉൽഅവ്വൽ റബീഉൽആഖിർ ജമാദുൽഊല ജമാദുൽആഖിർ റജബ് ശഅബാൻ റമദാൻ ശവ്വാൽ ദുൽഖഅദ ദുൽഹിജ്ജ'
-            .split(' ')[h.hMonth - 1],
-        arMonthNames[h.hMonth]!,
-      ][lang];
+  final month = [
+    h.longMonthName,
+    'മുഹറം സഫർ റബീഉൽഅവ്വൽ റബീഉൽആഖിർ ജമാദുൽഊല ജമാദുൽആഖിർ റജബ് ശഅബാൻ റമദാൻ ശവ്വാൽ ദുൽഖഅദ ദുൽഹിജ്ജ'
+        .split(' ')[h.hMonth - 1],
+    arMonthNames[h.hMonth]!,
+  ][lang];
   return '${h.hDay} $month ${h.hYear}';
 }

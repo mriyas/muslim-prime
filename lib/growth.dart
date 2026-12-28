@@ -51,7 +51,8 @@ class GrowthLog {
 }
 
 extension _GrowthEntry on _DailyState {
-  String get growthTitle => strings.spiritualGrowth;
+  String get growthTitle =>
+      t('Spiritual growth', 'ആത്മീയ വളർച്ച', 'النمو الروحي');
   Widget growthLink() {
     final p = prefs;
     if (p == null) return const SizedBox.shrink();
@@ -98,8 +99,12 @@ extension _GrowthEntry on _DailyState {
                   const SizedBox(height: 4),
                   Text(
                     habits.isEmpty
-                        ? strings.growthPrayersHabitsJournal
-                        : '$prayers  $n/5  ·  ${strings.growthHabits}  $done/${habits.length}',
+                        ? t(
+                            'Prayers · Habits · Journal',
+                            'നമസ്കാരം · ശീലങ്ങൾ · ഡയറി',
+                            'الصلاة · العادات · اليوميات',
+                          )
+                        : '$prayers  $n/5  ·  ${t("Habits", "ശീലങ്ങൾ", "العادات")}  $done/${habits.length}',
                     style: const TextStyle(color: muted, fontSize: 13),
                   ),
                 ],
@@ -125,7 +130,7 @@ class _Growth extends StatefulWidget {
 class _GrowthState extends State<_Growth> {
   GrowthLog get log => widget.log;
   int get lang => widget.daily.lang;
-  AppLocalizations get strings => interfaceStrings(context, lang);
+  String t(String a, String b, String c) => [a, b, c][lang];
   int tab = 0;
   DateTime selected = dayPlus(DateTime.now(), 0);
   String query = '';
@@ -138,19 +143,21 @@ class _GrowthState extends State<_Growth> {
     super.dispose();
   }
 
-  String get habitLabel => strings.growthDailyHabits;
-  String get journal => strings.growthJournal;
-  String get library => strings.growthMyLibrary;
-  String get reflection => strings.growthReflection;
-  String get save => strings.growthSave;
-  String get moodTitle => strings.growthHowDoYouFeel;
+  String get habitLabel =>
+      t('Daily habits', 'ദൈനംദിന ശീലങ്ങൾ', 'العادات اليومية');
+  String get journal => t('Journal', 'ഡയറി', 'اليوميات');
+  String get library => t('My library', 'എന്റെ ശേഖരം', 'مكتبتي');
+  String get reflection => t('Reflection', 'ചിന്തകൾ', 'تأمل');
+  String get save => t('Save', 'സൂക്ഷിക്കുക', 'حفظ');
+  String get moodTitle =>
+      t('How do you feel?', 'ഇപ്പോൾ എങ്ങനെ തോന്നുന്നു?', 'كيف تشعر؟');
   List<String> get moods => [
-    strings.growthCalm,
-    strings.growthGrateful,
-    strings.growthHopeful,
-    strings.growthWorried,
-    strings.growthSad,
-    strings.growthTired,
+    t('Calm', 'ശാന്തി', 'سكينة'),
+    t('Grateful', 'നന്ദി', 'امتنان'),
+    t('Hopeful', 'പ്രതീക്ഷ', 'أمل'),
+    t('Worried', 'ആശങ്ക', 'قلق'),
+    t('Sad', 'ദുഃഖം', 'حزن'),
+    t('Tired', 'ക്ഷീണം', 'إرهاق'),
   ];
   static const moodIcons = [
     Icons.spa_outlined,
@@ -260,7 +267,7 @@ class _GrowthState extends State<_Growth> {
                       TextButton(
                         onPressed: () => setState(() => selected = today),
                         child: Text(
-                          strings.today,
+                          t('Today', 'ഇന്ന്', 'اليوم'),
                           style: const TextStyle(color: gold),
                         ),
                       ),
@@ -333,7 +340,7 @@ class _GrowthState extends State<_Growth> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '${strings.growthPrayersIn7Days}   ·   ${list.fold<int>(0, (total, d) => total + log.prayers(d))} / 35',
+                  '${t("Prayers in 7 days", "7 ദിവസത്തെ നമസ്കാരങ്ങൾ", "الصلوات خلال ٧ أيام")}   ·   ${list.fold<int>(0, (total, d) => total + log.prayers(d))} / 35',
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
               ],
@@ -347,7 +354,10 @@ class _GrowthState extends State<_Growth> {
   Widget prayerCard() {
     final n = log.prayers(selected);
     return card([
-      title(strings.growthPrayerTracker, Text('$n / 5', style: titleStyle)),
+      title(
+        t('Prayer tracker', 'നമസ്കാര രേഖ', 'تتبع الصلاة'),
+        Text('$n / 5', style: titleStyle),
+      ),
       gap,
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,7 +368,7 @@ class _GrowthState extends State<_Growth> {
 
   Widget prayer(int i) {
     final value = log.checked(selected, 'p$i');
-    final label = strings.prayerLabels[i];
+    final label = prayerNames[lang][i];
     return Semantics(
       checked: value,
       button: true,
@@ -414,7 +424,7 @@ class _GrowthState extends State<_Growth> {
     return showDialog<String>(
       context: context,
       builder: (c) => Directionality(
-        textDirection: Directionality.of(context),
+        textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
           scrollable: true,
           title: Text(heading),
@@ -427,8 +437,12 @@ class _GrowthState extends State<_Growth> {
             onChanged: (v) => value = v,
             decoration: InputDecoration(
               hintText: long
-                  ? strings.growthWhatStayedWithYouToday
-                  : strings.growthReadTwoPages,
+                  ? t(
+                      'What stayed with you today?',
+                      'ഇന്ന് മനസ്സിൽ നിറഞ്ഞത് എന്താണ്?',
+                      'ماذا بقي في ذهنك اليوم؟',
+                    )
+                  : t('Read two pages', 'രണ്ട് പേജ് വായിക്കുക', 'قراءة صفحتين'),
             ),
           ),
           actions: [
@@ -445,7 +459,9 @@ class _GrowthState extends State<_Growth> {
 
   Future<void> habit([String? id]) async {
     final value = await edit(
-      id == null ? strings.growthAddHabit : strings.growthRename,
+      id == null
+          ? t('Add habit', 'ശീലം ചേർക്കുക', 'إضافة عادة')
+          : t('Rename', 'പേര് മാറ്റുക', 'تغيير الاسم'),
       id == null ? '' : log.name(id),
     );
     if (value == null || value.isEmpty || !mounted) return;
@@ -466,7 +482,7 @@ class _GrowthState extends State<_Growth> {
             const CloseButton(),
             FilledButton(
               onPressed: () => Navigator.pop(c, true),
-              child: Text(strings.growthRemove),
+              child: Text(t('Remove', 'നീക്കുക', 'إزالة')),
             ),
           ],
         ),
@@ -480,8 +496,16 @@ class _GrowthState extends State<_Growth> {
       if (ids.isEmpty)
         Text(
           today
-              ? strings.growthChooseASmallPracticeToRepeatEach
-              : strings.growthNoHabitsRecorded,
+              ? t(
+                  'Choose a small practice to repeat each day.',
+                  'ദിവസവും ചെയ്യാനുള്ള ഒരു ശീലം ചേർക്കൂ.',
+                  'اختر عملا صغيرا تكرره كل يوم.',
+                )
+              : t(
+                  'No habits recorded',
+                  'ശീലങ്ങൾ രേഖപ്പെടുത്തിയിട്ടില്ല',
+                  'لم تسجل عادات',
+                ),
           style: const TextStyle(color: muted),
         ),
       for (final id in ids)
@@ -518,15 +542,25 @@ class _GrowthState extends State<_Growth> {
                     if (n == 0) {
                       habit(id);
                     } else if (await confirm(
-                      strings.growthRemoveThisHabitFromYourRoutinePast,
+                      t(
+                        'Remove this habit from your routine? Past check-ins are kept.',
+                        'ഈ ശീലം നീക്കണോ? മുൻ രേഖകൾ നിലനിൽക്കും.',
+                        'إزالة العادة مع حفظ السجل السابق؟',
+                      ),
                     )) {
                       await log.archive(id);
                       refresh();
                     }
                   },
                   itemBuilder: (_) => [
-                    PopupMenuItem(value: 0, child: Text(strings.growthRename)),
-                    PopupMenuItem(value: 1, child: Text(strings.growthRemove)),
+                    PopupMenuItem(
+                      value: 0,
+                      child: Text(t('Rename', 'പേര് മാറ്റുക', 'تغيير الاسم')),
+                    ),
+                    PopupMenuItem(
+                      value: 1,
+                      child: Text(t('Remove', 'നീക്കുക', 'إزالة')),
+                    ),
                   ],
                 ),
         ),
@@ -535,7 +569,7 @@ class _GrowthState extends State<_Growth> {
 
   Widget? addHabitButton(bool today) => today
       ? IconButton.filledTonal(
-          tooltip: strings.growthAddHabit,
+          tooltip: t('Add habit', 'ശീലം ചേർക്കുക', 'إضافة عادة'),
           onPressed: () => habit(),
           icon: const Icon(Icons.add),
         )
@@ -548,7 +582,9 @@ class _GrowthState extends State<_Growth> {
     if (text.isNotEmpty) {
       await log.prefs.setString(key, text);
     } else if (old.isNotEmpty &&
-        await confirm(strings.growthRemoveThisReflection)) {
+        await confirm(
+          t('Remove this reflection?', 'ഈ കുറിപ്പ് നീക്കണോ?', 'حذف التأمل؟'),
+        )) {
       await log.prefs.remove(key);
     }
     refresh();
@@ -565,12 +601,22 @@ class _GrowthState extends State<_Growth> {
           );
     final ayahs = khatamRead(p);
     return card([
-      title(strings.growthReadingRemembrance),
+      title(t('Reading & remembrance', 'വായനയും ദിക്റും', 'القراءة والذكر')),
       for (final (name, n, total, icon) in [
-        (strings.morning, adhkar(0), 7, Icons.wb_sunny_outlined),
-        (strings.evening, adhkar(1), 7, Icons.bedtime_outlined),
         (
-          strings.growthKhatamPlan,
+          t('Morning Adhkar', 'പ്രഭാത ദിക്റുകൾ', 'أذكار الصباح'),
+          adhkar(0),
+          7,
+          Icons.wb_sunny_outlined,
+        ),
+        (
+          t('Evening Adhkar', 'സായാഹ്ന ദിക്റുകൾ', 'أذكار المساء'),
+          adhkar(1),
+          7,
+          Icons.bedtime_outlined,
+        ),
+        (
+          t('Khatam plan', 'ഖത്മ് പദ്ധതി', 'خطة الختم'),
           ayahs,
           surahStarts.last - 1,
           Icons.auto_stories_outlined,
@@ -642,7 +688,13 @@ class _GrowthState extends State<_Growth> {
       InkWell(
         onTap: write,
         child: Text(
-          value.isNotEmpty ? value : strings.growthWhatAreYouGratefulForToday,
+          value.isNotEmpty
+              ? value
+              : t(
+                  'What are you grateful for today?',
+                  'ഇന്ന് എന്തിനാണ് നന്ദിയുള്ളത്?',
+                  'ما الذي تشعر بالامتنان له اليوم؟',
+                ),
           style: TextStyle(color: value.isEmpty ? muted : ink, height: 1.5),
         ),
       ),
@@ -653,7 +705,11 @@ class _GrowthState extends State<_Growth> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              strings.growthSavedOnThisDeviceExcludedFromAi,
+              t(
+                'Saved on this device · Excluded from AI',
+                'ഫോണിൽ മാത്രം · AI ഉപയോഗിക്കില്ല',
+                'محفوظ على الجهاز ولا يرسل إلى الذكاء الاصطناعي',
+              ),
               style: const TextStyle(color: muted, fontSize: 12),
             ),
           ),
@@ -670,7 +726,7 @@ class _GrowthState extends State<_Growth> {
       decoration: InputDecoration(
         fillColor: Colors.white,
         prefixIcon: const Icon(Icons.search),
-        hintText: strings.search,
+        hintText: t('Search', 'തിരയുക', 'بحث'),
       ),
     ),
   );
@@ -686,7 +742,15 @@ class _GrowthState extends State<_Growth> {
     return [
       searchBox(),
       if (dates.isEmpty)
-        card([Text(strings.growthYourReflectionsAndMoodCheckInsWill)]),
+        card([
+          Text(
+            t(
+              'Your reflections and mood check-ins will appear here.',
+              'കുറിപ്പുകളും വികാരങ്ങളും ഇവിടെ കാണാം.',
+              'ستظهر تأملاتك ومشاعرك هنا.',
+            ),
+          ),
+        ]),
       for (final d in dates)
         card([
           ListTile(
@@ -736,10 +800,10 @@ class _GrowthState extends State<_Growth> {
         (0, int.parse(n), 'HadeethEnc #$n', ''),
     ];
     final labels = [
-      strings.all,
-      strings.quran,
-      strings.hadith,
-      strings.growthNotes,
+      t('All', 'എല്ലാം', 'الكل'),
+      t('Quran', 'ഖുർആൻ', 'القرآن'),
+      t('Hadith', 'ഹദീസ്', 'الحديث'),
+      t('Notes', 'കുറിപ്പുകൾ', 'ملاحظات'),
     ];
     final matches = records
         .where(
@@ -766,15 +830,25 @@ class _GrowthState extends State<_Growth> {
       ),
       gap,
       if (matches.isEmpty)
-        card([Text(strings.growthBookmarkAnAyahOrSaveAHadith)])
+        card([
+          Text(
+            t(
+              'Bookmark an ayah or save a Hadith to find it here.',
+              'ആയത്തോ ഹദീസോ സൂക്ഷിച്ചാൽ ഇവിടെ കാണാം.',
+              'احفظ آية أو حديثا لتجده هنا.',
+            ),
+          ),
+        ])
       else if (widget.daily.corpus == null)
-        Text(strings.libraryUnavailable)
+        Text(t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'))
       else
         FutureBuilder<List<(Passage, String)>>(
           future: resolve(matches),
           builder: (c, snap) {
             if (snap.hasError) {
-              return Text(strings.libraryUnavailable);
+              return Text(
+                t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
+              );
             }
             if (snap.connectionState != ConnectionState.done || !snap.hasData) {
               return const LinearProgressIndicator();
@@ -782,7 +856,7 @@ class _GrowthState extends State<_Growth> {
             final shown = snap.data!
                 .where(
                   (e) =>
-                      '${strings.sourceLabel(e.$1)} ${e.$1.quran ? chapters.split(" ")[e.$1.chapter - 1] : ''} ${e.$1.text(lang)} ${e.$1.text(2)} ${e.$2}'
+                      '${e.$1.label} ${e.$1.quran ? chapters.split(" ")[e.$1.chapter - 1] : ''} ${e.$1.text(lang)} ${e.$1.text(2)} ${e.$2}'
                           .toLowerCase()
                           .contains(query),
                 )
@@ -790,7 +864,7 @@ class _GrowthState extends State<_Growth> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (shown.isEmpty) Text(strings.growthNoMatches),
+                if (shown.isEmpty) Text(t('No matches', 'ഫലമില്ല', 'لا نتائج')),
                 for (final (p, note) in shown.take(limit))
                   Column(
                     key: ValueKey(p.id),
@@ -820,7 +894,7 @@ class _GrowthState extends State<_Growth> {
                 if (shown.length > limit)
                   TextButton(
                     onPressed: () => setState(() => limit += 20),
-                    child: Text(strings.growthShowMore),
+                    child: Text(t('Show more', 'കൂടുതൽ', 'المزيد')),
                   ),
               ],
             );
@@ -849,7 +923,7 @@ class _GrowthState extends State<_Growth> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = [strings.growthDaily, journal, library];
+    final labels = [t('Daily', 'ദിവസം', 'يومي'), journal, library];
     return Column(
       children: [
         SingleChildScrollView(

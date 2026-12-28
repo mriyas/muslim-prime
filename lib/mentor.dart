@@ -1,10 +1,13 @@
 part of 'daily.dart';
 
 extension _Mentor on _AcademyState {
-  String get studioTitle => strings.mentorStudyStudio;
-  String get reciteTitle => strings.dailyRecitationCheck;
-  String get libraryTitle => strings.mentorScholarlyLibrary;
-  String get tutorTitle => strings.mentorPersonalTutor;
+  String get studioTitle =>
+      t('Study studio', 'പഠന സ്റ്റുഡിയോ', 'استوديو الدراسة');
+  String get reciteTitle =>
+      t('Recitation check', 'പാരായണ പരിശീലനം', 'مراجعة التلاوة');
+  String get libraryTitle =>
+      t('Scholarly library', 'വ്യാഖ്യാന ഗ്രന്ഥശാല', 'مكتبة الشروح');
+  String get tutorTitle => t('Personal tutor', 'വ്യക്തിഗത പഠനം', 'معلّمي');
   List<String> get mistakes => prefs.getStringList('mentor.missed') ?? [];
   void remember(Lesson l, bool correct) {
     final list = mistakes..remove(l.id);
@@ -20,7 +23,13 @@ extension _Mentor on _AcademyState {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       leading: const Seal(child: Icon(Icons.auto_awesome_rounded)),
       title: Text(studioTitle, style: titleStyle),
-      subtitle: Text(strings.mentorReciteTutorTafsir),
+      subtitle: Text(
+        t(
+          'Recite · Tutor · Tafsir',
+          'പാരായണം · പരിശീലനം · തഫ്സീർ',
+          'تلاوة · تدريب · تفسير',
+        ),
+      ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () async {
         await home.page(studioTitle, (_) => _MentorPage(this));
@@ -36,7 +45,9 @@ extension _Mentor on _AcademyState {
     final rows = await home.widget.corpus?.ref(surah(id), ayah(id));
     if (!mounted) return;
     if (rows == null || rows.isEmpty) {
-      home.message(strings.libraryUnavailable);
+      home.message(
+        t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
+      );
       return;
     }
     home.widget.ask?.call(rows.first);
@@ -58,7 +69,7 @@ class _MentorPageState extends State<_MentorPage> {
       2;
   @override
   Widget build(BuildContext context) {
-    final strings = h.strings;
+    final t = h.t;
     final missed = h.mistakes;
     final queue = tutorPlan(
       track,
@@ -113,17 +124,29 @@ class _MentorPageState extends State<_MentorPage> {
       children: [
         h.home._banner(
           h.tutorTitle,
-          strings.contentLabel(current.title[h.lang]),
+          current.title[h.lang],
           missed.contains(current.id)
-              ? strings.mentorYouMissedThisQuestionRevisitItsExample
+              ? t(
+                  'You missed this question. Revisit its example before trying again.',
+                  'തെറ്റിയ ചോദ്യത്തിന്റെ ഉദാഹരണം വീണ്ടും പഠിക്കൂ.',
+                  'راجع مثال السؤال الذي أخطأت فيه ثم حاول مجددًا.',
+                )
               : count == queue.length
-              ? strings.mentorARefresherFromYourLeastRecentPractice
-              : strings.mentorNextUnfinishedLessonInYourChosenSubject,
+              ? t(
+                  'A refresher from your least recent practice.',
+                  'മുൻപ് പഠിച്ചത് ഓർത്തെടുക്കാം.',
+                  'راجع درسًا لم تتدرب عليه مؤخرًا.',
+                )
+              : t(
+                  'Next unfinished lesson in your chosen subject.',
+                  'തിരഞ്ഞെടുത്ത വിഷയത്തിലെ അടുത്ത പാഠം.',
+                  'الدرس التالي في مسارك المختار.',
+                ),
           emblem: Icons.auto_awesome_rounded,
           button: h.home._button(
             missed.contains(current.id)
                 ? h.tryAgain
-                : strings.mentorStudyThisLesson,
+                : t('Study this lesson', 'പാഠം പഠിക്കുക', 'ادرس الدرس'),
             Icons.play_arrow_rounded,
             () async {
               await h.study(current);
@@ -136,7 +159,12 @@ class _MentorPageState extends State<_MentorPage> {
         h.panel([
           Row(
             children: [
-              Expanded(child: Text(strings.mentorYourFocus, style: titleStyle)),
+              Expanded(
+                child: Text(
+                  t('Your focus', 'പഠന വിഷയം', 'مجال التركيز'),
+                  style: titleStyle,
+                ),
+              ),
               Text(
                 '$count / ${queue.length}',
                 style: const TextStyle(
@@ -166,7 +194,7 @@ class _MentorPageState extends State<_MentorPage> {
           ),
           const Divider(height: 24),
           Text(
-            '${strings.quran} ${reference(id)}  ·  ${h.path(track)}',
+            'Quran ${reference(id)}  ·  ${h.path(track)}',
             style: const TextStyle(color: muted),
           ),
           Wrap(
@@ -175,12 +203,16 @@ class _MentorPageState extends State<_MentorPage> {
               TextButton.icon(
                 onPressed: () => h.askVerse(id),
                 icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-                label: Text(strings.coachAskAboutAyah),
+                label: Text(
+                  t('Ask about ayah', 'ആയത്ത് ചോദിക്കുക', 'اسأل عن الآية'),
+                ),
               ),
               TextButton.icon(
                 onPressed: () => h.library(id),
                 icon: const Icon(Icons.menu_book_outlined, size: 18),
-                label: Text(strings.mentorCompareTafsir),
+                label: Text(
+                  t('Compare tafsir', 'തഫ്സീർ താരതമ്യം', 'قارن التفاسير'),
+                ),
               ),
             ],
           ),
@@ -190,7 +222,7 @@ class _MentorPageState extends State<_MentorPage> {
           2,
           Icons.graphic_eq_rounded,
           h.reciteTitle,
-          '${reference(retry ?? last)}  ·  ${retry == null ? strings.mentorListenAndRecite : strings.mentorReviewThisAyah}',
+          '${reference(retry ?? last)}  ·  ${retry == null ? t("Listen and recite", "കേട്ട് ഓതുക", "استمع واتل") : t("Review this ayah", "ആയത്ത് ആവർത്തിക്കുക", "راجع الآية")}',
           () async {
             await h.home.page(
               h.reciteTitle,
@@ -204,7 +236,11 @@ class _MentorPageState extends State<_MentorPage> {
           0,
           Icons.local_library_outlined,
           h.libraryTitle,
-          strings.mentorCompareTafsirAndExploreHadithExplanations,
+          t(
+            'Compare tafsir and explore Hadith explanations',
+            'തഫ്സീറും ഹദീസ് വിശദീകരണങ്ങളും',
+            'تفسير القرآن وشروح الحديث',
+          ),
           () => h.library(),
         ),
       ],

@@ -40,7 +40,13 @@ class _RehearsalState extends State<_Rehearsal> {
     if (busy) return;
     FocusScope.of(context).unfocus();
     if (target == null) {
-      setState(() => error = h.strings.rehearsalEnterAValidReferenceSuchAs1);
+      setState(
+        () => error = h.t(
+          'Enter a valid reference such as 1:2',
+          '1:2 പോലെ ശരിയായ നമ്പർ നൽകുക',
+          'أدخل مرجعًا صحيحًا مثل 1:2',
+        ),
+      );
       return;
     }
     setState(() {
@@ -81,7 +87,11 @@ class _RehearsalState extends State<_Rehearsal> {
       await audio.play();
     } catch (_) {
       if (mounted && generation == token) {
-        error = h.strings.rehearsalDownloadThisSurahInQuranOrConnect;
+        error = h.t(
+          'Download this surah in Quran or connect to play.',
+          'സൂറ ഡൗൺലോഡ് ചെയ്യുക അല്ലെങ്കിൽ ഇന്റർനെറ്റ് ഉപയോഗിക്കുക.',
+          'نزّل السورة أو اتصل بالإنترنت.',
+        );
       }
     } finally {
       if (mounted && generation == token) setState(() => playing = false);
@@ -89,7 +99,7 @@ class _RehearsalState extends State<_Rehearsal> {
   }
 
   Future<void> record(List<String> words) async {
-    final strings = h.strings;
+    final t = h.t;
     if (recording) {
       setState(() {
         recording = false;
@@ -101,7 +111,11 @@ class _RehearsalState extends State<_Rehearsal> {
     final path = h.home.widget.voicePath?.call();
     if (path == null) {
       setState(
-        () => error = strings.rehearsalFinishAnyActiveQuestionAndCheckThe,
+        () => error = t(
+          'Finish any active question and check the Whisper download in Ask AI.',
+          'ചോദ്യം പൂർത്തിയാക്കി Ask AI ൽ Whisper ഡൗൺലോഡ് പരിശോധിക്കുക.',
+          'أنه سؤالك وتحقق من تحميل Whisper في المساعد.',
+        ),
       );
       return;
     }
@@ -114,7 +128,11 @@ class _RehearsalState extends State<_Rehearsal> {
       final ok = await speech.invokeMethod<bool>('permission');
       if (!mounted) return;
       if (ok != true) {
-        error = strings.quranMicrophonePermissionNeeded;
+        error = t(
+          'Microphone permission needed',
+          'മൈക്ക് അനുമതി വേണം',
+          'اسمح باستخدام الميكروفون',
+        );
         return;
       }
       setState(() {
@@ -140,7 +158,11 @@ class _RehearsalState extends State<_Rehearsal> {
       }
     } catch (_) {
       if (mounted) {
-        error = strings.rehearsalNoClearArabicTranscriptTryAgainIn;
+        error = t(
+          'No clear Arabic transcript. Try again in a quiet place.',
+          'വ്യക്തമായി കേട്ടില്ല. ശാന്തമായ സ്ഥലത്ത് ആവർത്തിക്കുക.',
+          'لم يظهر نص عربي واضح. حاول مجددًا في مكان هادئ.',
+        );
       }
     } finally {
       if (mounted) {
@@ -173,7 +195,7 @@ class _RehearsalState extends State<_Rehearsal> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = h.strings;
+    final t = h.t;
     final controls = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -191,7 +213,11 @@ class _RehearsalState extends State<_Rehearsal> {
                 textInputAction: TextInputAction.go,
                 onSubmitted: (v) => move(_verseId(v)),
                 decoration: InputDecoration(
-                  labelText: strings.rehearsalSurahAyah,
+                  labelText: t(
+                    'Surah : Ayah',
+                    'സൂറ : ആയത്ത്',
+                    'السورة : الآية',
+                  ),
                   suffixIcon: IconButton(
                     onPressed: busy
                         ? null
@@ -220,7 +246,9 @@ class _RehearsalState extends State<_Rehearsal> {
                   size: 18,
                 ),
                 label: Text(
-                  mode ? strings.coachTajweed : strings.rehearsalTranscript,
+                  mode
+                      ? t('Tajweed', 'തജ്‌വീദ്', 'التجويد')
+                      : t('Transcript', 'വാക്കുകൾ', 'النص'),
                 ),
                 selected: mode == detailed,
                 onSelected: busy
@@ -253,7 +281,13 @@ class _RehearsalState extends State<_Rehearsal> {
                 if (s.connectionState != ConnectionState.done)
                   const LinearProgressIndicator()
                 else
-                  Text(strings.libraryUnavailable),
+                  Text(
+                    t(
+                      'Library unavailable',
+                      'ശേഖരം ലഭ്യമല്ല',
+                      'المكتبة غير متاحة',
+                    ),
+                  ),
               ],
             );
           }
@@ -294,7 +328,9 @@ class _RehearsalState extends State<_Rehearsal> {
               return const LinearProgressIndicator();
             }
             if (s.data == null) {
-              return Text(strings.libraryUnavailable);
+              return Text(
+                t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
+              );
             }
             final all = spokenWords(s.data!.text(2));
             final words = all.skip(offset).take(8).toList();
@@ -306,7 +342,11 @@ class _RehearsalState extends State<_Rehearsal> {
                 h.home._banner(
                   '${reference(id)}  ·  ${offset ~/ 8 + 1} / ${(all.length + 7) ~/ 8}',
                   surahTitles[surah(id) - 1],
-                  strings.rehearsalListenToTheFullAyahReciteJust,
+                  t(
+                    'Listen to the full ayah. Recite just the words below, then pause.',
+                    'ആയത്ത് കേൾക്കുക. താഴെയുള്ള വാക്കുകൾ മാത്രം ഓതി നിർത്തുക.',
+                    'استمع إلى الآية ثم اتل الكلمات أدناه فقط وتوقف.',
+                  ),
                   emblem: Icons.graphic_eq_rounded,
                 ),
                 gap,
@@ -350,11 +390,15 @@ class _RehearsalState extends State<_Rehearsal> {
                         onPressed: recording || working ? null : listen,
                         icon: Icon(playing ? Icons.stop : Icons.headphones),
                         label: Text(
-                          playing ? strings.stop : strings.coachListen,
+                          playing
+                              ? t('Stop', 'നിർത്തുക', 'إيقاف')
+                              : t('Listen', 'കേൾക്കുക', 'استمع'),
                         ),
                       ),
                       h.home._button(
-                        recording ? strings.coachFinish : strings.coachRecite,
+                        recording
+                            ? t('Finish', 'നിർത്തുക', 'إنهاء')
+                            : t('Recite', 'ഓതുക', 'اتل'),
                         recording ? Icons.stop_circle : Icons.mic_rounded,
                         playing || working ? null : () => record(words),
                       ),
@@ -365,8 +409,12 @@ class _RehearsalState extends State<_Rehearsal> {
                     const LinearProgressIndicator(),
                     Text(
                       recording
-                          ? strings.rehearsalListeningUpTo25Seconds
-                          : strings.rehearsalPleaseWait,
+                          ? t(
+                              'Listening · up to 25 seconds',
+                              'കേൾക്കുന്നു · 25 സെക്കൻഡ്',
+                              'أستمع · حتى ٢٥ ثانية',
+                            )
+                          : t('Please wait…', 'കാത്തിരിക്കൂ…', 'انتظر…'),
                     ),
                   ],
                   if (error != null) ...[
@@ -381,15 +429,27 @@ class _RehearsalState extends State<_Rehearsal> {
                     h.meter(check.matched.length / words.length),
                     gap,
                     Text(
-                      '${check.matched.length} / ${words.length}  ·  ${strings.rehearsalWordsMatched}',
+                      '${check.matched.length} / ${words.length}  ·  ${t("Words matched", "പൊരുത്തമുള്ള വാക്കുകൾ", "كلمات متطابقة")}',
                       style: titleStyle,
                     ),
                     if (check.matched.length < words.length)
-                      Text(strings.rehearsalRepeatTheWordsInGold),
-                    Text(strings.rehearsalSpeechTranscript),
+                      Text(
+                        t(
+                          'Repeat the words in gold.',
+                          'സ്വർണ നിറത്തിലുള്ള വാക്കുകൾ ആവർത്തിക്കുക.',
+                          'كرر الكلمات الذهبية.',
+                        ),
+                      ),
+                    Text(t('Speech transcript', 'കേട്ടത്', 'النص المسموع')),
                     ArabicPassage(heard.join(' ')),
                     if (check.extra.isNotEmpty) ...[
-                      Text(strings.rehearsalUnmatchedTranscriptWords),
+                      Text(
+                        t(
+                          'Unmatched transcript words',
+                          'പൊരുത്തമില്ലാത്തവ',
+                          'كلمات لم تتطابق',
+                        ),
+                      ),
                       ArabicPassage(check.extra.map((i) => heard[i]).join(' ')),
                     ],
                   ],
@@ -408,8 +468,16 @@ class _RehearsalState extends State<_Rehearsal> {
                                   }),
                             child: Text(
                               step < 0
-                                  ? strings.rehearsalPreviousPart
-                                  : strings.rehearsalNextPart,
+                                  ? t(
+                                      'Previous part',
+                                      'മുമ്പത്തെ ഭാഗം',
+                                      'الجزء السابق',
+                                    )
+                                  : t(
+                                      'Next part',
+                                      'അടുത്ത ഭാഗം',
+                                      'الجزء التالي',
+                                    ),
                             ),
                           ),
                       ],
@@ -417,12 +485,18 @@ class _RehearsalState extends State<_Rehearsal> {
                 ]),
                 gap,
                 h.hint(
-                  strings.rehearsalWhisperCanMissWordsThisComparesTranscript,
+                  t(
+                    'Whisper can miss words. This compares transcript order only. Ask a teacher to assess Tajweed and pronunciation.',
+                    'Whisper വാക്കുകൾ തെറ്റിക്കാം. ക്രമം മാത്രം പരിശോധിക്കുന്നു. തജ്‌വീദും ഉച്ചാരണവും അധ്യാപകനോട് പരിശോധിക്കുക.',
+                    'قد يخطئ Whisper في الكلمات. المقارنة لترتيب الكلمات فقط. راجع التجويد والنطق مع معلم.',
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: busy ? null : () => h.askVerse(id),
                   icon: const Icon(Icons.auto_awesome),
-                  label: Text(strings.coachAskAboutAyah),
+                  label: Text(
+                    t('Ask about ayah', 'ആയത്ത് ചോദിക്കുക', 'اسأل عن الآية'),
+                  ),
                 ),
               ],
             );

@@ -322,7 +322,7 @@ void main() {
         expect(find.text('Recitation summary'), findsOneWidget);
         expect(find.text('1 red'), findsOneWidget);
         expect(find.text('1 orange'), findsOneWidget);
-        expect(find.text('All words · 4'), findsOneWidget);
+        expect(find.text('Review words · 2 / 4'), findsOneWidget);
         final line = Passage(docs.first).text(2);
         final paragraph = tester
             .renderObjectList<RenderParagraph>(find.byType(RichText))
@@ -348,7 +348,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('review-list')));
         await tester.pumpAndSettle();
-        expect(find.text('All words'), findsOneWidget);
+        expect(find.text('Words to practice'), findsOneWidget);
         await tester.tap(find.byKey(ValueKey(('review', (1, 2)))));
         await tester.pumpAndSettle();
         expect(played, 2);
@@ -378,7 +378,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('resume-recitation')));
         await tester.pumpAndSettle();
         expect(fresh.prepared, 0);
-        expect(find.text('All words · 4'), findsOneWidget);
+        expect(find.text('Review words · 2 / 4'), findsOneWidget);
         RecitationPage page() =>
             tester.widget<RecitationPage>(find.byType(RecitationPage));
         expect(page().word, 3);
@@ -386,7 +386,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('review-list')));
         await tester.pumpAndSettle();
         expect(find.textContaining('↻ 100%'), findsOneWidget);
-        Navigator.pop(tester.element(find.text('All words')));
+        Navigator.pop(tester.element(find.text('Words to practice')));
         await tester.pumpAndSettle();
         await tester.tap(toggle);
         await tester.pumpAndSettle();
@@ -401,53 +401,11 @@ void main() {
         await tester.tap(toggle);
         fresh.stop.complete();
         await tester.pumpAndSettle();
-        expect(find.text('All words · 6'), findsOneWidget);
-        expect(find.text('1 AI missed'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('review-list')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey(('review', (1, 0)))), findsOneWidget);
-        final missed = find.byKey(const ValueKey(('review', (2, 0))));
-        await tester.ensureVisible(missed);
-        await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: missed,
-            matching: find.textContaining('AI missed'),
-          ),
-          findsOneWidget,
-        );
-        await tester.tap(missed);
-        await tester.pumpAndSettle();
-        expect(find.text('AI missed'), findsOneWidget);
-        await tester.tap(find.text('Done').last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('review-done')));
-        await tester.pumpAndSettle();
-        expect(find.text('Recitation summary'), findsNothing);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('resume-recitation')));
-        await tester.pumpAndSettle();
-        expect(find.text('Recitation summary'), findsNothing);
+        expect(find.text('Review words · 3 / 5'), findsOneWidget);
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(fresh.starts.last, (2, 1));
         expect(page().scores[(1, 2)], 35);
-        await tester.tap(toggle);
-        await tester.pumpAndSettle();
-        expect(find.text('Recitation summary'), findsNothing);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Recitation summary'));
-        await tester.pumpAndSettle();
-        expect(find.text('1 AI missed'), findsOneWidget);
-        await tester.tap(find.text('Done'));
-        await tester.pumpAndSettle();
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('CONTINUE READING'));
-        await tester.pumpAndSettle();
-        expect(find.text('Recitation summary'), findsNothing);
         await tester.pumpWidget(const SizedBox());
         fresh.resumed.complete();
       },
@@ -753,7 +711,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(find.byTooltip('Listen as I recite'), findsOneWidget);
-        expect(find.text('All words · 5'), findsOneWidget);
+        expect(find.text('Review words · 2 / 4'), findsOneWidget);
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
         if (!mode) {

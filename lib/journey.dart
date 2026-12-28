@@ -1,12 +1,13 @@
 part of 'daily.dart';
 
 extension _Journey on _DailyState {
-  String get journey => strings.travelPilgrimage;
-  String get mosques => strings.journeyNearbyMosques;
-  String get scanner => strings.journeyHalalScanner;
-  String get travel => strings.journeyTravelPlanner;
-  String get umrah => strings.journeyUmrah;
-  String get hajj => strings.journeyHajj;
+  String get journey =>
+      t('Travel & pilgrimage', 'യാത്രയും തീർത്ഥാടനവും', 'السفر والمناسك');
+  String get mosques => t('Nearby mosques', 'അടുത്ത പള്ളികൾ', 'مساجد قريبة');
+  String get scanner => t('Halal scanner', 'ഹലാൽ സ്കാനർ', 'فاحص المكونات');
+  String get travel => t('Travel planner', 'യാത്രാ പദ്ധതി', 'مخطط السفر');
+  String get umrah => t('Umrah', 'ഉംറ', 'العمرة');
+  String get hajj => t('Hajj', 'ഹജ്ജ്', 'الحج');
   Widget journeyLink() => panel(
     PatternBanner(
       child: Padding(
@@ -25,7 +26,11 @@ extension _Journey on _DailyState {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    strings.journeyMosquesHalalScannerHajjUmrah,
+                    t(
+                      'Mosques · Halal scanner · Hajj · Umrah',
+                      'പള്ളികൾ · ഹലാൽ സ്കാനർ · ഹജ്ജ് · ഉംറ',
+                      'المساجد · المكونات · الحج · العمرة',
+                    ),
                     style: const TextStyle(
                       color: gold,
                       height: 1.4,
@@ -51,11 +56,15 @@ extension _Journey on _DailyState {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
           _banner(
-            strings.journeyExploreNearby,
+            t('Explore nearby', 'സമീപത്ത് തിരയാം', 'استكشف محيطك'),
             mosques,
-            strings.journeyDistanceDirectionsAndSavedPlaces,
+            t(
+              'Distance, directions and saved places',
+              'ദൂരം, വഴികൾ, സൂക്ഷിച്ച സ്ഥലങ്ങൾ',
+              'المسافة والاتجاهات والأماكن المحفوظة',
+            ),
             button: _button(
-              strings.journeyFindMosques,
+              t('Find mosques', 'പള്ളികൾ കണ്ടെത്തുക', 'ابحث عن مساجد'),
               Icons.mosque_outlined,
               () => openMosques(store),
               light: true,
@@ -66,28 +75,44 @@ extension _Journey on _DailyState {
               in <(String, String, IconData, Color, VoidCallback)>[
                 (
                   scanner,
-                  strings.journeyCheckALabelOnThisDevice,
+                  t(
+                    'Check a label on this device',
+                    'ഫോണിൽ ലേബൽ പരിശോധിക്കുക',
+                    'افحص الملصق على جهازك',
+                  ),
                   Icons.document_scanner_outlined,
                   const Color(0xffd8f2e6),
                   () => page(scanner, (_) => _Scanner(this)),
                 ),
                 (
                   travel,
-                  strings.journeyDestinationPrayersAndQibla,
+                  t(
+                    'Destination prayers and Qibla',
+                    'ലക്ഷ്യസ്ഥാനത്തെ നമസ്കാരവും ഖിബ്‌ലയും',
+                    'الصلاة والقبلة في وجهتك',
+                  ),
                   Icons.flight_takeoff_rounded,
                   const Color(0xffdbeafc),
                   () => page(travel, (_) => _Planner(this, store)),
                 ),
                 (
                   umrah,
-                  strings.journeyRitesAndTwoSevenCountTrackers,
+                  t(
+                    'Rites and two seven-count trackers',
+                    'കർമങ്ങളും ത്വവാഫ്, സഅ്‌യ് കൗണ്ടറുകളും',
+                    'المناسك وعدّادا الطواف والسعي',
+                  ),
                   Icons.architecture_rounded,
                   const Color(0xfffce8c8),
                   () => page(umrah, (_) => _Pilgrimage(this, store, false)),
                 ),
                 (
                   hajj,
-                  strings.journeyTamattuADayByDayGuide,
+                  t(
+                    'Tamattuʿ · A day-by-day guide',
+                    'തമത്തുഅ് · ദിവസേനയുള്ള വഴികാട്ടി',
+                    'التمتع · دليل يومي',
+                  ),
                   Icons.landscape_outlined,
                   const Color(0xffe7e2fa),
                   () => page(hajj, (_) => _Pilgrimage(this, store, true)),
@@ -226,7 +251,13 @@ extension _Journey on _DailyState {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {}
     if (mounted) {
-      message(strings.journeyCouldNotOpenTheLink);
+      message(
+        t(
+          'Could not open the link',
+          'ലിങ്ക് തുറക്കാനായില്ല',
+          'تعذر فتح الرابط',
+        ),
+      );
     }
   }
 }
@@ -323,8 +354,16 @@ class _MosqueState extends State<_Mosques> {
       if (mounted) matches = result;
     } catch (_) {
       error = locating
-          ? h.strings.journeyCheckLocationAccessOrUseADestination
-          : h.strings.journeySearchUnavailableTryMapsOrASaved;
+          ? h.t(
+              'Check location access or use a destination.',
+              'സ്ഥലാനുമതി പരിശോധിക്കുക അല്ലെങ്കിൽ ലക്ഷ്യസ്ഥാനം ഉപയോഗിക്കുക.',
+              'تحقق من إذن الموقع أو استخدم وجهة.',
+            )
+          : h.t(
+              'Search unavailable. Try Maps or a saved place.',
+              'തിരയാനായില്ല. മാപ്പോ സൂക്ഷിച്ച സ്ഥലമോ ഉപയോഗിക്കുക.',
+              'تعذر البحث. جرب الخرائط أو مكانا محفوظا.',
+            );
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -333,7 +372,7 @@ class _MosqueState extends State<_Mosques> {
   Widget place(Mosque m) {
     final d = origin == null ? null : distanceKm(origin!, m.position);
     final marked = saved.any((e) => key(e) == key(m));
-    final strings = h.strings;
+    final t = h.t;
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: h.panel(
@@ -346,14 +385,16 @@ class _MosqueState extends State<_Mosques> {
           ),
           leading: const Seal(child: Icon(Icons.mosque_outlined, size: 21)),
           title: Text(
-            m.name.isEmpty ? strings.journeyMosque : m.name,
+            m.name.isEmpty ? t('Mosque', 'പള്ളി', 'مسجد') : m.name,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           subtitle: Text(
-            '${d == null ? "" : "${d.toStringAsFixed(2)} km  ·  "}${strings.journeyDirections} ↗',
+            '${d == null ? "" : "${d.toStringAsFixed(2)} km  ·  "}${t("Directions", "വഴി", "الاتجاهات")} ↗',
           ),
           trailing: IconButton(
-            tooltip: marked ? strings.journeyUnsave : strings.growthSave,
+            tooltip: marked
+                ? t('Unsave', 'നീക്കുക', 'إلغاء الحفظ')
+                : t('Save', 'സൂക്ഷിക്കുക', 'حفظ'),
             icon: Icon(marked ? Icons.bookmark : Icons.bookmark_outline),
             onPressed: () => bookmark(m),
           ),
@@ -370,7 +411,7 @@ class _MosqueState extends State<_Mosques> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = h.strings;
+    final t = h.t;
     final point = origin;
     final location = point == null
         ? ''
@@ -381,7 +422,11 @@ class _MosqueState extends State<_Mosques> {
         h._banner(
           'OpenStreetMap',
           h.mosques,
-          strings.journeySearchSendsRoundedCoordinatesToOverpassDistances,
+          t(
+            'Search sends rounded coordinates to Overpass. Distances are straight lines.',
+            'ഏകദേശ സ്ഥാനം Overpass-ലേക്ക് അയയ്ക്കും. നേർരേഖാ ദൂരം കാണിക്കുന്നു.',
+            'يرسل البحث إحداثيات تقريبية إلى Overpass. المسافات بخط مستقيم.',
+          ),
         ),
         gap,
         h._box([
@@ -405,14 +450,16 @@ class _MosqueState extends State<_Mosques> {
           ),
           gap,
           h._button(
-            strings.journeySearchNearMe,
+            t('Search near me', 'എന്റെ സമീപം തിരയുക', 'ابحث بالقرب مني'),
             Icons.my_location,
             busy ? null : () => search(true),
           ),
           if (point != null)
             TextButton(
               onPressed: busy ? null : () => search(false),
-              child: Text('${strings.journeySearchAround} $location'),
+              child: Text(
+                '${t("Search around", "ഇവിടെ തിരയുക", "ابحث حول")} $location',
+              ),
             ),
           TextButton.icon(
             onPressed: () => h.external(
@@ -424,24 +471,39 @@ class _MosqueState extends State<_Mosques> {
               }),
             ),
             icon: const Icon(Icons.map_outlined),
-            label: Text(strings.journeyOpenInGoogleMaps),
+            label: Text(
+              t(
+                'Open in Google Maps',
+                'Google Maps തുറക്കുക',
+                'فتح خرائط Google',
+              ),
+            ),
           ),
           if (busy) const LinearProgressIndicator(),
           if (error != null) Text(error!),
           if (matches?.isEmpty == true)
-            Text(strings.journeyNoMappedPlacesHereIncreaseTheRadius),
+            Text(
+              t(
+                'No mapped places here. Increase the radius.',
+                'തിരച്ചിൽ പരിധി കൂട്ടുക.',
+                'لا نتائج. زد نطاق البحث.',
+              ),
+            ),
         ]),
         if (matches != null) ...[
           gap,
           Text(
-            '${matches!.length}  ·  ${strings.journeyNearby}',
+            '${matches!.length}  ·  ${t("Nearby", "സമീപം", "بالقرب منك")}',
             style: titleStyle,
           ),
           for (final m in matches!) place(m),
         ],
         if (saved.isNotEmpty) ...[
           gap,
-          Text(strings.journeySavedMosques, style: titleStyle),
+          Text(
+            t('Saved mosques', 'സൂക്ഷിച്ച പള്ളികൾ', 'المساجد المحفوظة'),
+            style: titleStyle,
+          ),
           for (final m in saved) place(m),
         ],
         TextButton(
@@ -477,7 +539,7 @@ class _ScannerState extends State<_Scanner> {
   }
 
   Widget onlineCheck() {
-    final strings = h.strings;
+    final t = h.t;
     final text = field.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -487,8 +549,16 @@ class _ScannerState extends State<_Scanner> {
           icon: const Icon(Icons.open_in_new_rounded, size: 19),
           label: Text(
             text.isEmpty
-                ? strings.journeyOpenHalalCheck
-                : strings.journeyCopyCheckOnline,
+                ? t(
+                    'Open Halal Check',
+                    'Halal Check തുറക്കുക',
+                    'افتح Halal Check',
+                  )
+                : t(
+                    'Copy & check online',
+                    'പകർത്തി ഓൺലൈനിൽ പരിശോധിക്കുക',
+                    'انسخ وافحص عبر الإنترنت',
+                  ),
             textAlign: TextAlign.center,
           ),
           onPressed: () async {
@@ -497,7 +567,13 @@ class _ScannerState extends State<_Scanner> {
                 await Clipboard.setData(ClipboardData(text: text));
               } on PlatformException {
                 if (mounted) {
-                  h.message(strings.journeyCopyFailedEnterTheIngredientsOnThe);
+                  h.message(
+                    t(
+                      'Copy failed. Enter the ingredients on the site.',
+                      'പകർത്താനായില്ല. സൈറ്റിൽ ചേരുവകൾ നൽകുക.',
+                      'تعذر النسخ. أدخل المكونات في الموقع.',
+                    ),
+                  );
                 }
               }
             }
@@ -510,7 +586,11 @@ class _ScannerState extends State<_Scanner> {
         ),
         if (text.isNotEmpty)
           Text(
-            strings.journeyPasteTheCopiedTextIntoHalalCheck,
+            t(
+              'Paste the copied text into Halal Check in your browser. Your photo stays on this device.',
+              'ബ്രൗസറിൽ Halal Check തുറക്കുമ്പോൾ പകർത്തിയ വാക്കുകൾ ഒട്ടിക്കുക. ചിത്രം ഫോണിൽ തുടരും.',
+              'الصق النص في Halal Check في المتصفح. تبقى الصورة على جهازك.',
+            ),
             style: const TextStyle(color: muted, height: 1.4),
           ),
       ],
@@ -526,7 +606,7 @@ class _ScannerState extends State<_Scanner> {
   }
 
   Future<void> scan(bool camera) async {
-    final strings = h.strings;
+    final t = h.t;
     FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
@@ -538,15 +618,27 @@ class _ScannerState extends State<_Scanner> {
       field.text = text.trim();
       scanned = field.text.isNotEmpty;
       if (!scanned) {
-        error = strings.journeyNoTextDetectedTryASharpClose;
+        error = t(
+          'No text detected. Try a sharp close-up of the English ingredients or type them below.',
+          'അക്ഷരങ്ങൾ വായിക്കാനായില്ല. ഇംഗ്ലീഷ് ചേരുവകളുടെ വ്യക്തമായ ചിത്രമെടുക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.',
+          'لم يظهر نص. صوّر المكونات بالإنجليزية عن قرب أو اكتبها.',
+        );
       }
     } catch (e) {
       if (!mounted) return;
       field.clear();
       scanned = false;
       error = e is PlatformException && e.code == 'open'
-          ? strings.journeyCouldNotOpenTheCameraOrFile
-          : strings.journeyCouldNotReadTheImageTryA;
+          ? t(
+              'Could not open the camera or file picker. Try the other option.',
+              'ക്യാമറയോ ഫയലോ തുറക്കാനായില്ല. മറ്റേ മാർഗം ഉപയോഗിക്കൂ.',
+              'تعذر فتح الكاميرا أو الملفات. جرّب الخيار الآخر.',
+            )
+          : t(
+              'Could not read the image. Try a local JPEG or PNG, or enter the ingredients.',
+              'ചിത്രം വായിക്കാനായില്ല. JPEG അല്ലെങ്കിൽ PNG ഉപയോഗിക്കൂ.',
+              'تعذرت قراءة الصورة. جرّب ملف JPEG أو PNG أو أدخل المكونات.',
+            );
     } finally {
       if (mounted) {
         setState(() => busy = false);
@@ -557,7 +649,7 @@ class _ScannerState extends State<_Scanner> {
 
   @override
   Widget build(BuildContext context) {
-    final strings = h.strings;
+    final t = h.t;
     final report = analyzeLabel(field.text);
     final active = field.text.trim().isNotEmpty;
     final groups = [
@@ -567,21 +659,61 @@ class _ScannerState extends State<_Scanner> {
       report.basics,
     ];
     final labels = [
-      strings.journeyCheckForPorkOrPorkDerivatives,
-      strings.journeyCheckAlcoholContentAndUse,
-      strings.journeyCheckAnimalOrPlantOrigin,
-      strings.journeyAskAboutAdditivesAndProcessing,
-      strings.journeyCodesOutsideThisChecklist,
-      strings.journeyLabelClaimsToVerify,
-      strings.journeyOtherTermsRecognized,
+      t(
+        'Check for pork or pork derivatives',
+        'പന്നിയുമായി ബന്ധപ്പെട്ടവ പരിശോധിക്കുക',
+        'تحقق من وجود مشتقات الخنزير',
+      ),
+      t(
+        'Check alcohol content and use',
+        'മദ്യത്തിന്റെ സാന്നിധ്യം പരിശോധിക്കുക',
+        'تحقق من نوع الكحول واستخدامه',
+      ),
+      t(
+        'Check animal or plant origin',
+        'ഉറവിടം പരിശോധിക്കുക',
+        'تحقق من المصدر الحيواني أو النباتي',
+      ),
+      t(
+        'Ask about additives and processing',
+        'അഡിറ്റീവുകളുടെ ഉറവിടം അന്വേഷിക്കുക',
+        'اسأل عن الإضافات والتصنيع',
+      ),
+      t(
+        'Codes outside this checklist',
+        'ലിസ്റ്റിൽ ഇല്ലാത്ത കോഡുകൾ',
+        'رموز خارج قائمة الفحص',
+      ),
+      t(
+        'Label claims to verify',
+        'ലേബലിലെ അവകാശവാദങ്ങൾ',
+        'ادعاءات تحتاج إلى تحقق',
+      ),
+      t(
+        'Other terms recognized',
+        'തിരിച്ചറിഞ്ഞ മറ്റു വാക്കുകൾ',
+        'كلمات أخرى معروفة',
+      ),
     ];
     final title = report.flags.first.isNotEmpty
-        ? strings.journeyPossiblePorkIngredient
+        ? t(
+            'Possible pork ingredient',
+            'പന്നിയുടെ അംശം ഉണ്ടാകാം',
+            'مكوّن قد يكون من الخنزير',
+          )
         : report.review
-        ? strings.journeySourceNeedsChecking
+        ? t('Source needs checking', 'ഉറവിടം പരിശോധിക്കണം', 'تحقق من المصدر')
         : report.recognized
-        ? strings.journeyNoFlaggedTermsFound
-        : strings.journeyNoIngredientsRecognized;
+        ? t(
+            'No flagged terms found',
+            'സംശയകരമായ വാക്കുകൾ കണ്ടെത്തിയില്ല',
+            'لم تظهر كلمات تستدعي التنبيه',
+          )
+        : t(
+            'No ingredients recognized',
+            'ചേരുവകൾ തിരിച്ചറിഞ്ഞില്ല',
+            'لم نتعرف على مكونات',
+          );
     return SizedBox.expand(
       child: SingleChildScrollView(
         controller: scroll,
@@ -594,15 +726,25 @@ class _ScannerState extends State<_Scanner> {
                 !(active && submitted) &&
                 MediaQuery.viewInsetsOf(context).bottom == 0) ...[
               h._banner(
-                strings.journeyOnDeviceReading,
-                strings.journeyCheckIngredients,
-                strings.journeyScanALabelToSpotIngredientsAnd,
+                t('On-device reading', 'ഫോണിൽ വായിക്കുന്നു', 'قراءة محلية'),
+                t('Check ingredients', 'ചേരുവകൾ പരിശോധിക്കുക', 'افحص المكونات'),
+                t(
+                  'Scan a label to spot ingredients and additive codes that may need a closer look.',
+                  'ചേരുവകളും അഡിറ്റീവ് കോഡുകളും സ്കാൻ ചെയ്ത് ഏതൊക്കെ കൂടുതൽ പരിശോധിക്കണമെന്ന് അറിയാം.',
+                  'امسح الملصق للتعرّف على المكونات ورموز الإضافات التي تحتاج إلى مراجعة.',
+                ),
                 emblem: Icons.document_scanner_outlined,
               ),
               gap,
             ],
             if (busy) ...[
-              Text(strings.journeyWaitingForImageOrReadingText),
+              Text(
+                t(
+                  'Waiting for image or reading text…',
+                  'ചിത്രം തിരഞ്ഞെടുത്ത ശേഷം വായിക്കുന്നു…',
+                  'بانتظار الصورة أو قراءة النص…',
+                ),
+              ),
               gap,
               const LinearProgressIndicator(),
               gap,
@@ -628,7 +770,13 @@ class _ScannerState extends State<_Scanner> {
                     ),
                   ),
                   if (!report.recognized)
-                    Text(strings.journeyUseTheFullIngredientListNotA),
+                    Text(
+                      t(
+                        'Use the full ingredient list, not a product name or barcode. Check any text read from the photo.',
+                        'ഉൽപ്പന്നത്തിന്റെ പേരിനു പകരം ചേരുവകൾ നൽകുക. ചിത്രത്തിലെ വാക്കുകൾ പരിശോധിക്കുക.',
+                        'أدخل قائمة المكونات كاملة بدلاً من اسم المنتج أو الرمز وراجع النص.',
+                      ),
+                    ),
                   if (!report.recognized || report.unknownCodes.isNotEmpty)
                     onlineCheck(),
                   for (final (i, list) in groups.indexed)
@@ -678,7 +826,11 @@ class _ScannerState extends State<_Scanner> {
                     onlineCheck(),
                   const Divider(height: 24),
                   Text(
-                    strings.journeyOnlyListedMatchesWereCheckedVerifyThe,
+                    t(
+                      'Only listed matches were checked. Verify the halal seal and any unclear sources with the manufacturer.',
+                      'കാണിച്ച വാക്കുകൾ മാത്രം പരിശോധിച്ചു. ഹലാൽ മുദ്രയും ഉറവിടവും നിർമാതാവുമായി ഉറപ്പാക്കുക.',
+                      'شمل الفحص الكلمات المعروضة فقط. تحقق من شهادة الحلال والمصادر مع المصنّع.',
+                    ),
                     style: const TextStyle(color: muted, height: 1.45),
                   ),
                 ]),
@@ -693,22 +845,30 @@ class _ScannerState extends State<_Scanner> {
                   runSpacing: 6,
                   children: [
                     h._button(
-                      strings.journeyCamera,
+                      t('Camera', 'ക്യാമറ', 'الكاميرا'),
                       Icons.photo_camera_outlined,
                       busy ? null : () => scan(true),
                     ),
                     OutlinedButton.icon(
                       onPressed: busy ? null : () => scan(false),
                       icon: const Icon(Icons.image_outlined),
-                      label: Text(strings.journeyPhoto),
+                      label: Text(t('Photo', 'ചിത്രം', 'صورة')),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
                   scanned
-                      ? strings.journeyReviewTheExtractedTextAndCorrectAny
-                      : strings.journeyUseACloseUpOfLatinScript,
+                      ? t(
+                          'Review the extracted text and correct any mistakes.',
+                          'വായിച്ച വാക്കുകളിലെ തെറ്റുകൾ തിരുത്തുക.',
+                          'راجع النص وصحح الأخطاء.',
+                        )
+                      : t(
+                          'Use a close-up of Latin-script ingredients or paste the list below.',
+                          'ഇംഗ്ലീഷ് ചേരുവകളുടെ അടുത്ത ചിത്രം എടുക്കുക അല്ലെങ്കിൽ താഴെ ടൈപ്പ് ചെയ്യുക.',
+                          'صوّر المكونات بحروف لاتينية عن قرب أو الصقها هنا.',
+                        ),
                   style: const TextStyle(color: muted, height: 1.4),
                 ),
                 gap,
@@ -724,7 +884,11 @@ class _ScannerState extends State<_Scanner> {
                     error = null;
                   }),
                   decoration: InputDecoration(
-                    hintText: strings.journeyEnterIngredients,
+                    hintText: t(
+                      'Enter ingredients',
+                      'ചേരുവകൾ നൽകുക',
+                      'أدخل المكونات',
+                    ),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear),
                       onPressed: () => setState(() {
@@ -737,7 +901,11 @@ class _ScannerState extends State<_Scanner> {
                 ),
                 gap,
                 h._button(
-                  strings.journeyCheckIngredients,
+                  t(
+                    'Check ingredients',
+                    'ചേരുവകൾ പരിശോധിക്കുക',
+                    'افحص المكونات',
+                  ),
                   Icons.fact_check_outlined,
                   active && !busy ? showReport : null,
                 ),
@@ -810,17 +978,17 @@ class _PlannerState extends State<_Planner> {
       store.setString('trip.method', method),
     ]);
     if (mounted) {
-      h.message(h.strings.journeyDestinationSaved);
+      h.message(h.t('Destination saved', 'സ്ഥലം സൂക്ഷിച്ചു', 'حفظت الوجهة'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final strings = h.strings;
+    final t = h.t;
     final dest = point;
     final date =
         selected ?? DateTime.now().toUtc().add(Duration(minutes: offset));
-    final custom = strings.journeyCustomCoordinates;
+    final custom = t('Custom coordinates', 'മറ്റൊരു സ്ഥലം', 'إحداثيات مخصصة');
     List<DateTime>? times;
     if (dest != null) {
       try {
@@ -837,7 +1005,11 @@ class _PlannerState extends State<_Planner> {
         h._banner(
           zone(offset),
           city.isEmpty ? custom : city,
-          strings.journeyASeparatePreviewHomeTimesAndAlerts,
+          t(
+            'A separate preview. Home times and alerts stay unchanged.',
+            'വീട്ടിലെ സമയവും അറിയിപ്പുകളും മാറ്റില്ല.',
+            'معاينة منفصلة دون تغيير أوقات وتنبيهات المنزل.',
+          ),
         ),
         gap,
         h._box([
@@ -864,8 +1036,8 @@ class _PlannerState extends State<_Planner> {
           if (city.isEmpty) ...[
             gap,
             for (final (controller, label) in [
-              (lat, strings.latitude),
-              (lon, strings.longitude),
+              (lat, t('Latitude', 'അക്ഷാംശം', 'خط العرض')),
+              (lon, t('Longitude', 'രേഖാംശം', 'خط الطول')),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -879,7 +1051,14 @@ class _PlannerState extends State<_Planner> {
                   decoration: InputDecoration(labelText: label),
                 ),
               ),
-            if (dest == null) Text(strings.journeyCheckCoordinates),
+            if (dest == null)
+              Text(
+                t(
+                  'Check coordinates',
+                  'സ്ഥാനം പരിശോധിക്കുക',
+                  'تحقق من الإحداثيات',
+                ),
+              ),
           ],
           Row(
             children: [
@@ -918,12 +1097,16 @@ class _PlannerState extends State<_Planner> {
             onChanged: (v) => setState(() => method = v!),
           ),
           Text(
-            strings.journeyCheckTheLocalUtcOffsetForYour,
+            t(
+              'Check the local UTC offset for your date, including daylight saving, and confirm times with a local mosque.',
+              'തീയതിക്കുള്ള UTC വ്യത്യാസവും പ്രാദേശിക പള്ളി സമയവും പരിശോധിക്കുക.',
+              'تحقق من فرق التوقيت الصيفي وأوقات المسجد المحلي.',
+            ),
             style: const TextStyle(color: muted),
           ),
           gap,
           h._button(
-            strings.journeySaveDestination,
+            t('Save destination', 'സ്ഥലം സൂക്ഷിക്കുക', 'حفظ الوجهة'),
             Icons.bookmark_outline,
             dest == null ? null : save,
           ),
@@ -936,19 +1119,23 @@ class _PlannerState extends State<_Planner> {
               style: titleStyle,
             ),
             Text(
-              strings.journeyClockwiseFromTrueNorth,
+              t(
+                'Clockwise from true north',
+                'യഥാർഥ വടക്കിൽ നിന്ന് ഘടികാരദിശയിൽ',
+                'مع عقارب الساعة من الشمال الحقيقي',
+              ),
               style: const TextStyle(color: muted),
             ),
             const Divider(height: 24),
             if (times == null)
-              Text(strings.dailyTimesUnavailable)
+              Text(t('Times unavailable', 'സമയം ലഭ്യമല്ല', 'الأوقات غير متاحة'))
             else
               for (final (i, time) in times.indexed)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      Expanded(child: Text(h.strings.prayerLabels[i])),
+                      Expanded(child: Text(prayerNames[h.lang][i])),
                       Text(clockTime(time), style: titleStyle),
                     ],
                   ),
@@ -960,8 +1147,12 @@ class _PlannerState extends State<_Planner> {
               () => h.openMosques(widget.store, dest),
             ),
             TextButton(
-              onPressed: () =>
-                  h.detail(strings.journeyABlessedLanding, (23, 29), 0, ''),
+              onPressed: () => h.detail(
+                t('A blessed landing', 'അനുഗൃഹീതമായ ഇറക്കം', 'النزول المبارك'),
+                (23, 29),
+                0,
+                '',
+              ),
               child: Text('${h.duas} · 23:29'),
             ),
           ]),

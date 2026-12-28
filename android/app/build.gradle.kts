@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    androidResources { noCompress += listOf("webp", "png") }
     namespace = "app.muslimprime.study"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -50,6 +51,8 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.media3:media3-transformer:1.9.2")
+    implementation("androidx.media3:media3-effect:1.9.2")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
 }

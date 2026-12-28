@@ -1,8 +1,10 @@
 """Convert cpfair/quran-align release-2016-11-24 (CC BY 4.0) single word spans."""
 import gzip, json, sys, zipfile
 from pathlib import Path
+recording = sys.argv[2] if len(sys.argv)>2 else 'Alafasy_128kbps'
+output = {'Alafasy_128kbps':'alafasy_clips','Husary_64kbps':'husary_clips'}[recording]
 with zipfile.ZipFile(sys.argv[1]) as archive:
-    rows=json.loads(archive.read('Alafasy_128kbps.json'))
+    rows=json.loads(archive.read(recording+'.json'))
 targets=json.load(gzip.open('assets/hafs_flow.gz'))
 assert len(rows)==len(targets)==6236
 clips=[]
@@ -17,4 +19,4 @@ for row,target in zip(sorted(rows,key=lambda r:(r['surah'],r['ayah'])),targets):
                 words[first+intro]=[a,b]
     clips.append(words)
 print(sum(bool(w) for line in clips for w in line),'verified single-word positions')
-Path('assets/alafasy_clips.gz').write_bytes(gzip.compress(json.dumps(clips,separators=(',',':')).encode(),mtime=0))
+Path(f'assets/{output}.gz').write_bytes(gzip.compress(json.dumps(clips,separators=(',',':')).encode(),mtime=0))

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -13,6 +15,15 @@ int khatamRead(SharedPreferences prefs) =>
     prefs.getInt('q.ayahs') ??
     pageStarts[(prefs.getInt('q.pages') ?? 0).clamp(0, pageStarts.length - 1)] -
         1;
+
+Future<List> _timings(String name) async {
+  final data = await rootBundle.load('assets/${name}_clips.gz');
+  return jsonDecode(utf8.decode(gzip.decode(Uint8List.sublistView(data))))
+      as List;
+}
+
+final alafasyClipTimes = _timings('alafasy');
+final husaryClipTimes = _timings('husary');
 
 const reciters = {
   'Mishary Alafasy': 'Alafasy_128kbps',
@@ -42,6 +53,24 @@ Uri recording(int voice, int id) => Uri.https(
   'everyayah.com',
   '/data/${reciters.values.elementAt(voice)}/${mp3(id)}',
 );
+
+Future<List<int>> downloadRecitation(
+  http.Client client,
+  int voice,
+  int id,
+) async {
+  final r = await client
+      .get(recording(voice, id))
+      .timeout(const Duration(seconds: 45));
+  final b = r.bodyBytes;
+  if (r.statusCode != 200 ||
+      b.length < 1024 ||
+      !(b[0] == 255 && b[1] & 224 == 224 ||
+          b[0] == 73 && b[1] == 68 && b[2] == 51)) {
+    throw const FormatException('Invalid MP3');
+  }
+  return b;
+}
 
 class Recitations extends ChangeNotifier {
   Directory? root;
@@ -99,16 +128,7 @@ class Recitations extends ChangeNotifier {
         id++
       ) {
         if (has(voice, id)) continue;
-        final r = await client
-            .get(recording(voice, id))
-            .timeout(const Duration(seconds: 45));
-        final b = r.bodyBytes;
-        if (r.statusCode != 200 ||
-            b.length < 1024 ||
-            !(b[0] == 255 && b[1] & 224 == 224 ||
-                b[0] == 73 && b[1] == 68 && b[2] == 51)) {
-          throw const FormatException('Invalid MP3');
-        }
+        final b = await downloadRecitation(client, voice, id);
         final name = path(voice, id);
         final temp = await File('$name.part').writeAsBytes(b, flush: true);
         await temp.rename(name);

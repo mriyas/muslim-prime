@@ -124,3 +124,36 @@ class ArabicPassage extends StatelessWidget {
     );
   }
 }
+
+const surahListFont = 'SurahNameV1';
+
+// Direct glyphs match the fonts' surahNNN / juzNNN ligatures even when
+// letter spacing or accessibility settings would disable Latin ligatures.
+int headingCode(int n, String family) =>
+    family == 'SurahNameV2' && n == 102 ? 0xe102 : 0xe000 + n;
+Widget quranHeading(
+  String family,
+  int n,
+  String label,
+  double size,
+  double width,
+  Color color,
+) => SizedBox(
+  width: width,
+  height: size * 1.48,
+  child: FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      String.fromCharCode(headingCode(n, family)),
+      semanticsLabel: label,
+      textDirection: TextDirection.ltr,
+      style: TextStyle(
+        fontFamily: family,
+        fontSize: size,
+        height: 1.42,
+        color: color,
+        fontWeight: FontWeight.normal,
+      ),
+    ),
+  ),
+);

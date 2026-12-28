@@ -17,33 +17,9 @@ const opening = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّ
 String eastern(int n) =>
     String.fromCharCodes('$n'.codeUnits.map((c) => c + 0x660 - 48));
 
-// Direct glyphs match the fonts' surahNNN / juzNNN ligatures even when
-// letter spacing or accessibility settings would disable Latin ligatures.
-int headingCode(int n, String family) =>
-    family == 'SurahNameV2' && n == 102 ? 0xe102 : 0xe000 + n;
-Widget _label(String family, int n, String label, double size, double width) =>
-    SizedBox(
-      width: width,
-      height: size * 1.48,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          String.fromCharCode(headingCode(n, family)),
-          semanticsLabel: label,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            fontFamily: family,
-            fontSize: size,
-            height: 1.42,
-            color: pine,
-            fontWeight: FontWeight.normal,
-          ),
-        ),
-      ),
-    );
 Widget surahArt(int s, String family, double size, double width) =>
-    _label(family, s, arabicTitles[s - 1], size, width);
-Widget juzArt(int n) => _label('JuzName', n, 'الجزء $n', 22, 100);
+    quranHeading(family, s, arabicTitles[s - 1], size, width, pine);
+Widget juzArt(int n) => quranHeading('JuzName', n, 'الجزء $n', 22, 100, pine);
 
 Widget _rule({bool reverse = false}) => Expanded(
   child: Container(

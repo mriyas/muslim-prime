@@ -16,7 +16,9 @@ import 'arabic_font.dart';
 import 'coach.dart';
 import 'corpus.dart';
 import 'daily.dart' show gold, gap, muted, titleStyle;
+import 'l10n/generated/app_localizations.dart';
 import 'languages.dart' show clean;
+import 'localized_content.dart';
 import 'main.dart' show pine, ink, paper;
 import 'ornament.dart';
 import 'practice.dart' show speechKey, spokenWords;
@@ -24,9 +26,10 @@ import 'quran_data.dart';
 import 'reader.dart';
 import 'recitation.dart';
 import 'tajweed.dart';
+import 'verse_story.dart';
 import 'voice.dart' show speech;
 
-export 'arabic_font.dart' show readingFont;
+export 'arabic_font.dart' show headingCode, readingFont;
 
 part 'quran_art.dart';
 part 'quran_reader.dart';
@@ -81,13 +84,12 @@ class _Library extends State<QuranLibrary> {
   int get lang => widget.lang;
   int get last => p.getInt('q.last') ?? 1;
   int get voice => p.getInt('q.voice') ?? 0;
-  String t(String e, String m, String a) => [e, m, a][lang];
-  String get page => t('Page', 'പേജ്', 'صفحة');
-  String get juz => t('Juz', 'ജുസ്അ്', 'جزء');
-  String get saved => t('Saved', 'സൂക്ഷിച്ചവ', 'المحفوظات');
-  String get ayat => t('ayahs', 'ആയത്തുകൾ', 'آيات');
-  TextDirection get direction =>
-      lang == 2 ? TextDirection.rtl : TextDirection.ltr;
+  AppLocalizations get strings => interfaceStrings(context, lang);
+  String get page => strings.quranPage;
+  String get juz => strings.quranJuz;
+  String get saved => strings.quranSaved;
+  String get ayat => strings.quranAyahs;
+  TextDirection get direction => Directionality.of(context);
   int tab = 0;
   String query = '';
   final search = TextEditingController();
@@ -96,7 +98,7 @@ class _Library extends State<QuranLibrary> {
     super.initState();
     audio.init().catchError((_) {
       if (mounted) {
-        notice(t('Storage unavailable', 'സംഭരണം ലഭ്യമല്ല', 'التخزين غير متاح'));
+        notice(strings.quranStorageUnavailable);
       }
     });
   }
@@ -116,11 +118,13 @@ class _Library extends State<QuranLibrary> {
     bool? mushaf,
     int? planner,
     bool practice = false,
+    bool showReview = false,
   }) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => _Reading(this, id, play, mushaf, practice, planner),
+        builder: (_) =>
+            _Reading(this, id, play, mushaf, practice, planner, showReview),
       ),
     );
     if (mounted) setState(() {});
@@ -149,12 +153,8 @@ class _Library extends State<QuranLibrary> {
                   children: [
                     Text(
                       p.containsKey('q.last')
-                          ? t(
-                              'CONTINUE READING',
-                              'വായന തുടരുക',
-                              'متابعة القراءة',
-                            )
-                          : t('START READING', 'വായന തുടങ്ങുക', 'ابدأ القراءة'),
+                          ? strings.quranContinueReading
+                          : strings.quranStartReading,
                       style: TextStyle(
                         color: gold,
                         fontSize: 12,
@@ -190,7 +190,7 @@ class _Library extends State<QuranLibrary> {
                   minimumSize: const Size.square(54),
                 ),
                 onPressed: () => open(last, play: true),
-                tooltip: t('Listen', 'കേൾക്കുക', 'استمع'),
+                tooltip: strings.coachListen,
                 icon: const Icon(Icons.play_arrow_rounded, size: 32),
               ),
             ],
@@ -240,7 +240,7 @@ class _Library extends State<QuranLibrary> {
           end ??
           (lang == 2
               ? Text(surahTitles[s - 1])
-              : surahArt(s, 'SurahNameV1', 26, 88)),
+              : surahArt(s, surahListFont, 26, 88)),
       onTap: () => open(number, practice: practice),
     );
   }
@@ -263,14 +263,7 @@ class _Library extends State<QuranLibrary> {
     if (tab == 2) {
       final marks = ids('q.bookmarks');
       return [
-        if (marks.isEmpty)
-          empty(
-            t(
-              'Tap the bookmark beside an ayah to save it here.',
-              'ആയത്തിലെ ബുക്ക്മാർക്ക് അമർത്തുക',
-              'اضغط علامة الحفظ بجانب الآية',
-            ),
-          ),
+        if (marks.isEmpty) empty(strings.quranTapTheBookmarkBesideAnAyahTo),
         for (final id in marks.reversed)
           row(
             surah(id),
@@ -304,11 +297,7 @@ class _Library extends State<QuranLibrary> {
           onChanged: (v) => setState(() => query = v),
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            hintText: t(
-              'Surah name, number or 2:255',
-              'സൂറയുടെ പേര്, നമ്പർ, 2:255',
-              'اسم السورة أو الرقم أو 2:255',
-            ),
+            hintText: strings.quranSurahNameNumberOr2255,
             suffixIcon: q.isEmpty
                 ? null
                 : IconButton(
@@ -330,7 +319,7 @@ class _Library extends State<QuranLibrary> {
       if (parts.length == 2 && s > 0 && s <= 114 && a > 0 && a <= count(s))
         row(s, id: surahStarts[s - 1] + a - 1, head: '${title(s, lang)} · $a')
       else if (matches.isEmpty || parts.length > 1)
-        empty(t('No matching verse', 'ആയത്ത് കണ്ടെത്തിയില്ല', 'لا توجد نتيجة'))
+        empty(strings.quranNoMatchingVerse)
       else
         for (final i in matches) row(i),
     ];
@@ -363,10 +352,7 @@ class _Library extends State<QuranLibrary> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              t('Khatam planner', 'ഖത്മ് പദ്ധതി', 'خطة الختم'),
-              style: titleStyle,
-            ),
+            Text(strings.quranKhatamPlanner, style: titleStyle),
             gap,
             LinearProgressIndicator(
               value: done / 6236,
@@ -374,9 +360,7 @@ class _Library extends State<QuranLibrary> {
               borderRadius: BorderRadius.circular(8),
             ),
             gap,
-            Text(
-              '$done / 6236  ·  $goal ${t("ayahs per day", "ആയത്തുകൾ ദിവസവും", "آية يوميا")}',
-            ),
+            Text('$done / 6236  ·  $goal ${strings.quranAyahsPerDay}'),
             TextButton.icon(
               onPressed: () async {
                 final n = await showDatePicker(
@@ -392,7 +376,7 @@ class _Library extends State<QuranLibrary> {
               },
               icon: const Icon(Icons.calendar_month),
               label: Text(
-                '${t("Finish by", "അവസാന തീയതി", "تاريخ الختم")} · ${MaterialLocalizations.of(context).formatMediumDate(due)}',
+                '${strings.quranFinishBy} · ${MaterialLocalizations.of(context).formatMediumDate(due)}',
               ),
             ),
             if (done < 6236)
@@ -413,18 +397,12 @@ class _Library extends State<QuranLibrary> {
                   final reset = await showDialog<bool>(
                     context: context,
                     builder: (c) => AlertDialog(
-                      title: Text(
-                        t(
-                          'Reset reading plan?',
-                          'പദ്ധതി പുനരാരംഭിക്കണോ?',
-                          'إعادة الخطة؟',
-                        ),
-                      ),
+                      title: Text(strings.quranResetReadingPlan),
                       actions: [
                         CloseButton(onPressed: () => Navigator.pop(c, false)),
                         FilledButton(
                           onPressed: () => Navigator.pop(c, true),
-                          child: Text(t('Reset', 'വീണ്ടും', 'تصفير')),
+                          child: Text(strings.devotionsReset),
                         ),
                       ],
                     ),
@@ -436,24 +414,14 @@ class _Library extends State<QuranLibrary> {
                     setState(() {});
                   }
                 },
-                child: Text(t('Reset plan', 'പദ്ധതി മാറ്റുക', 'إعادة الخطة')),
+                child: Text(strings.quranResetPlan),
               ),
             gap,
-            Text(
-              t('Hifz revision', 'ഹിഫ്‌ള് ആവർത്തനം', 'مراجعة الحفظ'),
-              style: titleStyle,
-            ),
+            Text(strings.quranHifzRevision, style: titleStyle),
           ],
         ),
       ),
-      if (reviews.isEmpty)
-        empty(
-          t(
-            'Use the graduation cap on any ayah to start revision.',
-            'ആവർത്തിക്കാൻ ആയത്തിലെ പഠന ചിഹ്നം അമർത്തുക',
-            'اضغط رمز الدراسة على الآية لبدء المراجعة',
-          ),
-        ),
+      if (reviews.isEmpty) empty(strings.quranUseTheGraduationCapOnAnyAyah),
       for (final id in reviews)
         row(
           surah(id),
@@ -461,7 +429,7 @@ class _Library extends State<QuranLibrary> {
           head: labelOf(id, lang),
           practice: true,
           subtitle: (p.getInt('q.due.$id') ?? 0) <= now.millisecondsSinceEpoch
-              ? t('Review now', 'ഇപ്പോൾ ആവർത്തിക്കുക', 'راجع الآن')
+              ? strings.quranReviewNow
               : MaterialLocalizations.of(context).formatMediumDate(
                   DateTime.fromMillisecondsSinceEpoch(p.getInt('q.due.$id')!),
                 ),
@@ -491,21 +459,8 @@ class _Library extends State<QuranLibrary> {
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
       child: voices((v) => setState(() => p.setInt('q.voice', v))),
     ),
-    empty(
-      t(
-        'EveryAyah · Download one surah at a time. Stay in Quran until complete.',
-        'EveryAyah · ഡൗൺലോഡ് പൂർത്തിയാകുന്നതുവരെ ഖുർആനിൽ തുടരുക',
-        'EveryAyah · ابق في القرآن حتى يكتمل التنزيل',
-      ),
-    ),
-    if (audio.error != null)
-      empty(
-        t(
-          'Download interrupted. Tap to resume.',
-          'വീണ്ടും ശ്രമിക്കുക',
-          'أعد المحاولة',
-        ),
-      ),
+    empty(strings.quranEveryayahDownloadOneSurahAtATime),
+    if (audio.error != null) empty(strings.quranDownloadInterruptedTapToResume),
     for (int i = 1; i <= 114; i++) downloadRow(i),
   ];
   Widget downloadRow(int s) {
@@ -517,10 +472,10 @@ class _Library extends State<QuranLibrary> {
       subtitle: '$n / ${count(s)} $ayat',
       end: IconButton(
         tooltip: busy
-            ? t('Cancel', 'റദ്ദാക്കുക', 'إلغاء')
+            ? strings.quranCancel
             : complete
-            ? t('Remove', 'നീക്കുക', 'حذف')
-            : t('Download', 'ഡൗൺലോഡ്', 'تنزيل'),
+            ? strings.quranRemove
+            : strings.quranDownload,
         icon: Icon(
           busy
               ? Icons.stop_circle_outlined
@@ -541,18 +496,12 @@ class _Library extends State<QuranLibrary> {
                 final remove = await showDialog<bool>(
                   context: context,
                   builder: (c) => AlertDialog(
-                    title: Text(
-                      t(
-                        'Remove downloaded audio?',
-                        'ഓഡിയോ നീക്കണോ?',
-                        'حذف التسجيل؟',
-                      ),
-                    ),
+                    title: Text(strings.quranRemoveDownloadedAudio),
                     actions: [
                       const CloseButton(),
                       FilledButton(
                         onPressed: () => Navigator.pop(c, true),
-                        child: Text(t('Remove', 'നീക്കുക', 'حذف')),
+                        child: Text(strings.quranRemove),
                       ),
                     ],
                   ),
@@ -567,23 +516,20 @@ class _Library extends State<QuranLibrary> {
   Widget build(BuildContext context) {
     final resume = _RecitationHistory.position(p);
     final tabs = [
-      t('Surahs', 'സൂറകൾ', 'السور'),
+      strings.quranSurahs,
       juz,
       saved,
-      t('Plan', 'പദ്ധതി', 'الخطة'),
-      t('Downloads', 'ഡൗൺലോഡ്', 'التنزيلات'),
+      strings.quranPlan,
+      strings.quranDownloads,
     ];
     return Directionality(
       textDirection: direction,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            t('The Quran', 'വിശുദ്ധ ഖുർആൻ', 'القرآن الكريم'),
-            style: titleStyle,
-          ),
+          title: Text(strings.quranTheQuran, style: titleStyle),
           actions: [
             IconButton(
-              tooltip: t('Mushaf', 'മുസ്ഹഫ്', 'المصحف'),
+              tooltip: strings.quranMushaf,
               onPressed: () => open(last, mushaf: true),
               icon: const Icon(Icons.auto_stories_outlined),
             ),
@@ -595,7 +541,7 @@ class _Library extends State<QuranLibrary> {
                   title: const Text('Muslim Prime'),
                   content: SingleChildScrollView(
                     child: SelectableText(
-                      '${[advisoryEn, advisoryMl, ""][lang]}\n$advisoryAr\n\nQuran · Tanzil Uthmani 1.1\nMedina page and juz boundaries · Tanzil metadata 1.0 (CC BY), converted to verse indices\nhttps://tanzil.net\n\nTranslations and tafsir · QuranEnc\nWord meanings · QuranWBW via tezcane/data-quran\nhttps://quranwbw.com\n\nRecitations · EveryAyah.com\nWord timings · cpfair/quran-align, 2016-11-24, filtered and reindexed for Alafasy · CC BY 4.0\nhttps://github.com/cpfair/quran-align\nhttps://creativecommons.org/licenses/by/4.0/\nQPC Hafs V22, KFGQPC Nastaleeq, Basmala and Quran Symbols · King Fahd Glorious Quran Printing Complex\nSurah Name V1, V2, V4 and Juz Name · QuranFonts.com\nMe Quran · © 2005 Meor Ridzuan · noncommercial use only\nDigital Khatt IndoPak, New and Old Madina · Amine Anane and Tarteel Inc. · SIL OFL 1.1\nhttps://quranfonts.com/\nAmiri Quran, Scheherazade New, Lateef, Noto Naskh Arabic · SIL OFL 1.1',
+                      '${lang == 2 ? '' : strings.studyThisAiModelMayMakeMistakesUse}\n$advisoryAr\n\nQuran · Tanzil Uthmani 1.1\nMedina page and juz boundaries · Tanzil metadata 1.0 (CC BY), converted to verse indices\nhttps://tanzil.net\n\nTranslations and tafsir · QuranEnc\nWord meanings · QuranWBW via tezcane/data-quran\nhttps://quranwbw.com\n\nRecitations · EveryAyah.com\nWord timings · cpfair/quran-align, 2016-11-24, filtered and reindexed for Alafasy and Husary · CC BY 4.0\nhttps://github.com/cpfair/quran-align\nhttps://creativecommons.org/licenses/by/4.0/\nQPC Hafs V22, KFGQPC Nastaleeq, Basmala and Quran Symbols · King Fahd Glorious Quran Printing Complex\nSurah Name V1, V2, V4 and Juz Name · QuranFonts.com\nMe Quran · © 2005 Meor Ridzuan · noncommercial use only\nDigital Khatt IndoPak, New and Old Madina · Amine Anane and Tarteel Inc. · SIL OFL 1.1\nhttps://quranfonts.com/\nAmiri Quran, Scheherazade New, Lateef, Noto Naskh Arabic · SIL OFL 1.1',
                     ),
                   ),
                   actions: [const CloseButton()],
@@ -632,17 +578,19 @@ class _Library extends State<QuranLibrary> {
                                   Icons.mic_none_rounded,
                                   color: pine,
                                 ),
-                                title: Text(
-                                  t(
-                                    'Resume recitation',
-                                    'പാരായണം തുടരുക',
-                                    'متابعة التلاوة',
+                                title: Text(strings.quranResumeRecitation),
+                                subtitle: Text(
+                                  '${labelOf(resume.$1, lang)}  ·  ${strings.quranWord} ${resume.$2 + 1}',
+                                ),
+                                trailing: IconButton(
+                                  tooltip: strings.quranRecitationSummary,
+                                  onPressed: () =>
+                                      open(resume.$1, showReview: true),
+                                  icon: const Icon(
+                                    Icons.fact_check_outlined,
+                                    color: pine,
                                   ),
                                 ),
-                                subtitle: Text(
-                                  '${labelOf(resume.$1, lang)}  ·  ${t("Word", "വാക്ക്", "كلمة")} ${resume.$2 + 1}',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
                               ),
                               tap: () => open(resume.$1),
                             ),

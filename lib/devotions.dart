@@ -41,7 +41,7 @@ extension _Devotions on _DailyState {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    t('Verse of the day', 'ഇന്നത്തെ ആയത്ത്', 'آية اليوم'),
+                    strings.verseOfDay,
                     style: const TextStyle(
                       color: pine,
                       fontWeight: FontWeight.bold,
@@ -52,6 +52,35 @@ extension _Devotions on _DailyState {
                   '${ref.$1}:${ref.$2}',
                   style: const TextStyle(color: muted),
                 ),
+                if (Platform.isAndroid && widget.corpus != null)
+                  IconButton(
+                    tooltip: strings.storyTitle,
+                    icon: const Icon(
+                      Icons.share_outlined,
+                      color: pine,
+                      size: 21,
+                    ),
+                    onPressed: () async {
+                      final rows = await widget.corpus!.ref(ref.$1, ref.$2);
+                      if (!mounted) return;
+                      if (rows.isEmpty) {
+                        return message(strings.libraryUnavailable);
+                      }
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => VerseStory(
+                            verse: rows.first,
+                            corpus: widget.corpus!,
+                            initialFont: prefs == null
+                                ? 'QPCHafs'
+                                : savedReadingFont(prefs!),
+                            language: lang,
+                            voice: prefs?.getInt('q.voice') ?? 0,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 const Icon(Icons.chevron_right, size: 18, color: muted),
               ],
             ),
@@ -66,15 +95,13 @@ extension _Devotions on _DailyState {
                     if (mounted && verses.isNotEmpty) widget.ask!(verses.first);
                   },
                   icon: const Icon(Icons.auto_awesome, size: 17),
-                  label: Text(
-                    t('Explore this verse', 'ഈ ആയത്ത് പഠിക്കൂ', 'تدبر الآية'),
-                  ),
+                  label: Text(strings.devotionsExploreThisVerse),
                 ),
               ),
           ],
         ),
       ),
-      tap: () => detail(t('Quran', 'ഖുർആൻ', 'القرآن'), ref, 0, ''),
+      tap: () => detail(strings.quran, ref, 0, ''),
     );
   }
 
@@ -87,7 +114,7 @@ extension _Devotions on _DailyState {
   }) async {
     final corpus = widget.corpus;
     if (corpus == null) {
-      message(t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'));
+      message(strings.libraryUnavailable);
       return;
     }
     final rows = <Passage>[
@@ -136,16 +163,11 @@ extension _Devotions on _DailyState {
       return;
     }
     final entries = [
-      (
-        0,
-        3008,
-        t('Morning and evening', 'രാവിലെയും വൈകുന്നേരവും', 'الصباح والمساء'),
-        1,
-      ),
-      (0, 6093, t('Protection', 'സംരക്ഷണം', 'الحفظ'), 3),
-      (0, 5503, t('Forgiveness', 'പാപമോചനം', 'الاستغفار'), 1),
-      (0, 5485, t('Well-being', 'സൗഖ്യം', 'العافية'), 1),
-      (0, 3006, t('Seeking refuge', 'അഭയം തേടൽ', 'الاستعاذة'), 1),
+      (0, 3008, strings.devotionsMorningAndEvening, 1),
+      (0, 6093, strings.devotionsProtection, 3),
+      (0, 5503, strings.devotionsForgiveness, 1),
+      (0, 5485, strings.devotionsWellBeing, 1),
+      (0, 3006, strings.devotionsSeekingRefuge, 1),
     ];
     final day = dayPlus(now, 0).toIso8601String();
     if (prefs?.getString('date$session') != day) {
@@ -258,7 +280,7 @@ extension _Devotions on _DailyState {
                                 ),
                               ),
                               Text(
-                                t('Tap to count', 'അമർത്തുക', 'اضغط للعد'),
+                                strings.devotionsTapToCount,
                                 style: const TextStyle(color: gold),
                               ),
                             ],
@@ -274,7 +296,7 @@ extension _Devotions on _DailyState {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   IconButton(
-                    tooltip: t('Undo', 'തിരികെ', 'تراجع'),
+                    tooltip: strings.devotionsUndo,
                     onPressed: count == 0 ? null : () => save(count - 1),
                     icon: const Icon(Icons.undo),
                   ),
@@ -284,15 +306,9 @@ extension _Devotions on _DailyState {
                       save(0);
                       ScaffoldMessenger.of(c).showSnackBar(
                         SnackBar(
-                          content: Text(
-                            t(
-                              'Counter reset',
-                              'പുനഃക്രമീകരിച്ചു',
-                              'تم التصفير',
-                            ),
-                          ),
+                          content: Text(strings.devotionsCounterReset),
                           action: SnackBarAction(
-                            label: t('Undo', 'തിരികെ', 'تراجع'),
+                            label: strings.devotionsUndo,
                             onPressed: () {
                               if (c.mounted) save(old);
                             },
@@ -301,7 +317,7 @@ extension _Devotions on _DailyState {
                       );
                     },
                     icon: const Icon(Icons.refresh),
-                    label: Text(t('Reset', 'വീണ്ടും', 'تصفير')),
+                    label: Text(strings.devotionsReset),
                   ),
                 ],
               ),
@@ -370,7 +386,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
   _DailyState get home => widget.home;
   int get lang => home.lang;
   TextDirection get dir => home.dir;
-  String t(String a, String b, String c) => home.t(a, b, c);
+  AppLocalizations get strings => home.strings;
   void openEntry(DuaEntry e) {
     final range = switch (e.$1) {
       20 when e.$2 >= 25 && e.$2 <= 28 => (25, 28),
@@ -378,18 +394,24 @@ class _DuaBrowserState extends State<_DuaBrowser> {
       23 when e.$2 == 97 || e.$2 == 98 => (97, 98),
       _ => (e.$2, e.$2),
     };
-    home.detail(e.$3[lang], (e.$1, range.$1), 0, '', end: range.$2);
+    home.detail(
+      strings.contentLabel(e.$3[lang]),
+      (e.$1, range.$1),
+      0,
+      '',
+      end: range.$2,
+    );
   }
 
   int? selected;
   String query = '';
   final search = TextEditingController();
   final results = ScrollController();
-  String label(int i) => duaGroups[i].$2[lang];
+  String label(int i) => strings.contentLabel(duaGroups[i].$2[lang]);
   String ref(DuaEntry e) => e.$1 == 0
       ? 'HadeethEnc #${e.$2}'
       : '${chapters.split(" ")[e.$1 - 1]} ${e.$1}:${e.$2}';
-  String getAll() => t('All occasions', 'എല്ലാ വിഭാഗങ്ങളും', 'كل المناسبات');
+  String getAll() => strings.devotionsAllOccasions;
 
   @override
   void dispose() {
@@ -478,7 +500,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
                 if (n > 0) const Divider(height: 1, indent: 18, endIndent: 18),
                 ListTile(
                   title: Text(
-                    e.$3[lang],
+                    strings.contentLabel(e.$3[lang]),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       color: ink,
@@ -513,11 +535,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
               filled: true,
               fillColor: Colors.white,
               prefixIcon: const Icon(Icons.search_rounded),
-              hintText: t(
-                'Search by need or reference',
-                'വിഷയമോ നമ്പറോ തിരയുക',
-                'ابحث بالموضوع أو المرجع',
-              ),
+              hintText: strings.devotionsSearchByNeedOrReference,
               suffixIcon: search.text.isEmpty
                   ? null
                   : IconButton(
@@ -549,9 +567,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
               else
                 TextButton(
                   onPressed: groups,
-                  child: Text(
-                    '${duaGroups.length} ${t("groups", "വിഭാഗങ്ങൾ", "مجموعة")}',
-                  ),
+                  child: Text('${duaGroups.length} ${strings.devotionsGroups}'),
                 ),
             ],
           ),
@@ -572,11 +588,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            t(
-                              'Daily Adhkar',
-                              'ദിവസേനയുള്ള ദിക്റുകൾ',
-                              'الأذكار اليومية',
-                            ),
+                            strings.dailyAdhkar,
                             style: titleStyle.copyWith(color: gold),
                           ),
                           const SizedBox(height: 10),
@@ -606,8 +618,8 @@ class _DuaBrowserState extends State<_DuaBrowser> {
                                     ),
                                     label: Text(
                                       i == 0
-                                          ? t('Morning', 'രാവിലെ', 'الصباح')
-                                          : t('Evening', 'വൈകിട്ട്', 'المساء'),
+                                          ? strings.devotionsMorning
+                                          : strings.devotionsEvening,
                                     ),
                                   ),
                                 ),
@@ -623,11 +635,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
                 Padding(
                   padding: const EdgeInsets.all(25),
                   child: Text(
-                    t(
-                      'No matching titles or references.',
-                      'ഫലമില്ല',
-                      'لا نتائج',
-                    ),
+                    strings.devotionsNoMatchingTitlesOrReferences,
                     textAlign: TextAlign.center,
                   ),
                 ),

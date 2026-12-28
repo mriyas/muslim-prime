@@ -97,7 +97,7 @@ class _BookArt extends CustomPainter {
 }
 
 extension _LearningEntry on _DailyState {
-  String get academy => t('Learn', 'പഠനം', 'تعلّم');
+  String get academy => strings.learn;
   Widget learningLink() => panel(
     PatternBanner(
       child: Padding(
@@ -124,11 +124,7 @@ extension _LearningEntry on _DailyState {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    t(
-                      'Children · Arabic · Tajweed · Seerah',
-                      'കുട്ടികൾ · അറബി · തജ്‌വീദ് · സീറ',
-                      'الأطفال · العربية · التجويد · السيرة',
-                    ),
+                    strings.learningChildrenArabicTajweedSeerah,
                     style: const TextStyle(
                       color: Color(0xffe0f5eb),
                       fontSize: 13,
@@ -173,18 +169,17 @@ class _AcademyState extends State<_Academy> {
   _DailyState get home => widget.home;
   SharedPreferences get prefs => widget.prefs;
   int get lang => home.lang;
-  String t(String en, String ml, String ar) => home.t(en, ml, ar);
-  String path(int track) => learningPaths[track][lang];
+  AppLocalizations get strings => home.strings;
+  String path(int track) => strings.contentLabel(learningPaths[track][lang]);
   List<Lesson> units(int track) =>
       lessons.where((e) => e.track == track).toList();
   Set<String> get done =>
       (prefs.getStringList('learn.completed') ?? []).toSet();
-  String get quizzes => t('Quizzes', 'ക്വിസുകൾ', 'الاختبارات');
-  String get alphabetTitle =>
-      t('Arabic alphabet', 'അറബി അക്ഷരമാല', 'الحروف العربية');
-  String get next => t('Next', 'അടുത്തത്', 'التالي');
-  String get complete => t('completed', 'പൂർത്തിയായി', 'مكتملة');
-  String get tryAgain => t('Try again', 'വീണ്ടും ശ്രമിക്കൂ', 'حاول مجددا');
+  String get quizzes => strings.learningQuizzes;
+  String get alphabetTitle => strings.learningArabicAlphabet;
+  String get next => strings.coachNext;
+  String get complete => strings.learningCompleted;
+  String get tryAgain => strings.learningTryAgain;
   void refresh() {
     if (mounted) setState(() {});
   }
@@ -293,10 +288,10 @@ class _AcademyState extends State<_Academy> {
     final collection = units(i);
     final n = collection.where((e) => done.contains(e.id)).length;
     final subtitle = [
-      t('Everyday kindness', 'നല്ല ശീലങ്ങൾ', 'أخلاق يومية'),
-      t('Letters & words', 'അക്ഷരങ്ങളും വാക്കുകളും', 'حروف وكلمات'),
-      t('Listen & practise', 'കേട്ട് പഠിക്കാം', 'استمع وتدرب'),
-      t('Life of the Prophet ﷺ', 'നബിചരിത്രം', 'حياة النبي ﷺ'),
+      strings.learningEverydayKindness,
+      strings.learningLettersWords,
+      strings.learningListenPractise,
+      strings.learningLifeOfTheProphet,
     ][i];
     return home.panel(
       Padding(
@@ -335,9 +330,7 @@ class _AcademyState extends State<_Academy> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: const Seal(child: Icon(Icons.quiz_outlined)),
       title: Text(quizzes, style: titleStyle),
-      subtitle: Text(
-        t('Mixed practice & review', 'പരിശീലനവും ആവർത്തനവും', 'تدريب ومراجعة'),
-      ),
+      subtitle: Text(strings.learningMixedPracticeReview),
       trailing: const Icon(Icons.chevron_right),
       onTap: openQuizzes,
     ),
@@ -359,12 +352,9 @@ class _AcademyState extends State<_Academy> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
         banner(
-          resume?.title[lang] ??
-              t(
-                'All lessons complete',
-                'എല്ലാ പാഠങ്ങളും പൂർത്തിയായി',
-                'أتممت جميع الدروس',
-              ),
+          resume != null
+              ? strings.contentLabel(resume.title[lang])
+              : strings.learningAllLessonsComplete,
           '$n / ${lessons.length}  ·  $complete',
           progress: n / lessons.length,
           child: FilledButton.icon(
@@ -378,8 +368,8 @@ class _AcademyState extends State<_Academy> {
               resume == null
                   ? quizzes
                   : n == 0
-                  ? t('Start learning', 'പഠനം തുടങ്ങാം', 'ابدأ التعلم')
-                  : t('Continue learning', 'പഠനം തുടരുക', 'تابع التعلم'),
+                  ? strings.learningStartLearning
+                  : strings.learningContinueLearning,
             ),
           ),
         ),
@@ -390,7 +380,7 @@ class _AcademyState extends State<_Academy> {
         gap,
         mentorEntry(),
         gap,
-        heading(t('Learning paths', 'പഠന വഴികൾ', 'مسارات التعلم')),
+        heading(strings.learningLearningPaths),
         gap,
         for (final i in [0, 2]) ...[
           IntrinsicHeight(
@@ -430,7 +420,7 @@ class _AcademyState extends State<_Academy> {
                   ListTile(
                     leading: art(i),
                     title: Text(alphabetTitle),
-                    subtitle: Text(t('28 letters', '28 അക്ഷരങ്ങൾ', '٢٨ حرفا')),
+                    subtitle: Text(strings.learning28Letters),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: letters,
                   ),
@@ -456,11 +446,11 @@ class _AcademyState extends State<_Academy> {
                             ),
                     ),
                     title: Text(
-                      e.title[lang],
+                      strings.contentLabel(e.title[lang]),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      '${i == 3 && e.example.isNotEmpty ? "${e.example}  ·  " : ""}${t("Quran", "ഖുർആൻ", "القرآن")} ${e.chapter}:${e.verse}',
+                      '${i == 3 && e.example.isNotEmpty ? "${e.example}  ·  " : ""}${strings.quran} ${e.chapter}:${e.verse}',
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () async {
@@ -513,13 +503,7 @@ class _AcademyState extends State<_Academy> {
                 ),
               ),
               gap,
-              hint(
-                t(
-                  'Read from right to left. Tap a letter to see its name.',
-                  'വലത്തുനിന്ന് ഇടത്തേക്ക് വായിക്കൂ. പേര് കാണാൻ അക്ഷരം അമർത്തൂ.',
-                  'اقرأ من اليمين إلى اليسار واضغط على الحرف لعرض اسمه.',
-                ),
-              ),
+              hint(strings.learningReadFromRightToLeftTapA),
             ]),
             gap,
             Directionality(
@@ -575,7 +559,7 @@ class _AcademyState extends State<_Academy> {
       ? path(i)
       : i == 4
       ? alphabetTitle
-      : t('Mixed quiz', 'മിശ്ര ക്വിസ്', 'اختبار متنوع');
+      : strings.learningMixedQuiz;
   Future<void> openQuizzes() async {
     await home.page(
       quizzes,
@@ -584,12 +568,8 @@ class _AcademyState extends State<_Academy> {
           padding: const EdgeInsets.all(16),
           children: [
             banner(
-              t('Test your recall', 'ഓർമ്മ പരിശോധിക്കാം', 'اختبر ما تعلمت'),
-              t(
-                'Practise at your own pace',
-                'സ്വന്തം വേഗത്തിൽ പഠിക്കാം',
-                'تدرب على مهلك',
-              ),
+              strings.learningTestYourRecall,
+              strings.learningPractiseAtYourOwnPace,
             ),
             gap,
             for (final i in [5, 0, 1, 2, 3, 4]) ...[
@@ -607,7 +587,7 @@ class _AcademyState extends State<_Academy> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    '${t("Best", "മികച്ചത്", "الأفضل")}  ·  ${prefs.getInt("learn.best.$i") ?? "—"} / ${i == 5
+                    '${strings.learningBest}  ·  ${prefs.getInt("learn.best.$i") ?? "—"} / ${i == 5
                         ? 12
                         : i == 4
                         ? 10
@@ -629,9 +609,9 @@ class _AcademyState extends State<_Academy> {
   }
 
   _QuestionData question(Lesson e) => (
-    prompt: e.question[lang],
-    choices: e.options[lang],
-    explanation: e.body[lang],
+    prompt: strings.contentLabel(e.question[lang]),
+    choices: e.options[lang].map(strings.contentLabel).toList(),
+    explanation: strings.contentLabel(e.body[lang]),
     sample: e.track == 1 || e.track == 2 ? e.example : null,
     lesson: e,
   );
@@ -640,11 +620,7 @@ class _AcademyState extends State<_Academy> {
       ..remove(i)
       ..shuffle();
     return (
-      prompt: t(
-        'Which letter is this?',
-        'ഇത് ഏത് അക്ഷരം?',
-        'ما اسم هذا الحرف؟',
-      ),
+      prompt: strings.learningWhichLetterIsThis,
       choices: [letter(i), letter(rest.first), letter(rest[1])],
       explanation:
           '${alphabet[i]}   ·   ${letterNames[i]}   ·   ${arabicLetterNames[i]}',
@@ -735,12 +711,8 @@ class _AcademyState extends State<_Academy> {
         if (choice != null)
           Text(
             choice == 0
-                ? t('Correct!', 'ശരിയാണ്!', 'أحسنت!')
-                : t(
-                    'Review the highlighted answer.',
-                    'ശരിയുത്തരം ശ്രദ്ധിക്കൂ.',
-                    'راجع الإجابة المحددة.',
-                  ),
+                ? strings.learningCorrect
+                : strings.learningReviewTheHighlightedAnswer,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -799,11 +771,7 @@ class _LessonViewState extends State<_LessonView> {
     } catch (_) {
       if (mounted && current == session) {
         hub.home.message(
-          hub.t(
-            'Audio unavailable. Download this surah in Quran or connect to play.',
-            'ഖുർആനിൽ സൂറ ഡൗൺലോഡ് ചെയ്യുക അല്ലെങ്കിൽ ഇന്റർനെറ്റ് ഉപയോഗിക്കുക.',
-            'نزّل السورة في القرآن أو اتصل بالإنترنت للاستماع.',
-          ),
+          hub.strings.learningAudioUnavailableDownloadThisSurahInQuran,
         );
       }
     } finally {
@@ -822,7 +790,7 @@ class _LessonViewState extends State<_LessonView> {
 
   @override
   Widget build(BuildContext context) {
-    final t = hub.t;
+    final strings = hub.strings;
     final lang = hub.lang;
     final e = lesson;
     final track = hub.units(e.track);
@@ -836,7 +804,7 @@ class _LessonViewState extends State<_LessonView> {
           children: [
             hub.art(e.track),
             const SizedBox(width: 12),
-            Expanded(child: hub.heading(e.title[lang])),
+            Expanded(child: hub.heading(strings.contentLabel(e.title[lang]))),
             Text(
               '${index + 1} / ${track.length}',
               style: const TextStyle(color: muted),
@@ -850,14 +818,14 @@ class _LessonViewState extends State<_LessonView> {
           if (e.track == 1 || e.track == 2) hub.sample(e.example),
           if (e.track == 3 && e.example.isNotEmpty)
             Text(
-              '${e.example} ${t("CE", "ക്രി.വ.", "م")}',
+              '${e.example} ${strings.learningCe}',
               style: const TextStyle(
                 color: pine,
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
-          hub.text(e.body[lang]),
+          hub.text(strings.contentLabel(e.body[lang])),
           gap,
           Wrap(
             spacing: 7,
@@ -866,7 +834,7 @@ class _LessonViewState extends State<_LessonView> {
                 onPressed: () async {
                   stop();
                   await hub.home.detail(
-                    e.title[lang],
+                    strings.contentLabel(e.title[lang]),
                     (e.chapter, e.verse),
                     0,
                     '',
@@ -874,9 +842,7 @@ class _LessonViewState extends State<_LessonView> {
                   );
                 },
                 icon: const Icon(Icons.menu_book_rounded, size: 17),
-                label: Text(
-                  '${t("Quran", "ഖുർആൻ", "القرآن")} ${e.chapter}:${e.verse}',
-                ),
+                label: Text('${strings.quran} ${e.chapter}:${e.verse}'),
               ),
               TextButton.icon(
                 onPressed: () {
@@ -893,21 +859,13 @@ class _LessonViewState extends State<_LessonView> {
                       ? Icons.stop_circle_outlined
                       : Icons.play_circle_outline,
                 ),
-                label: Text(
-                  playing
-                      ? t('Stop', 'നിർത്തുക', 'إيقاف')
-                      : t('Listen', 'കേൾക്കുക', 'استمع'),
-                ),
+                label: Text(playing ? strings.stop : strings.coachListen),
               ),
             ],
           ),
           if (e.track == 2)
             hub.hint(
-              t(
-                'Follow the reciter. Check your pronunciation with a teacher.',
-                'ഖാരിയെ പിന്തുടരുക. ഉച്ചാരണം അധ്യാപകനോട് പരിശോധിക്കുക.',
-                'تابع القارئ وراجع نطقك مع معلم.',
-              ),
+              strings.learningFollowTheReciterCheckYourPronunciationWith,
             ),
         ]),
         gap,
@@ -931,7 +889,7 @@ class _LessonViewState extends State<_LessonView> {
             choice != 0
                 ? hub.tryAgain
                 : last
-                ? t('Finish', 'പൂർത്തിയാക്കുക', 'إنهاء')
+                ? strings.learningFinish
                 : hub.next,
             choice != 0 ? Icons.refresh : Icons.arrow_forward_rounded,
             () {
@@ -1009,7 +967,7 @@ class _QuizState extends State<_Quiz> {
 
   @override
   Widget build(BuildContext context) {
-    final t = hub.t;
+    final strings = hub.strings;
     final finished = index == items.length;
     final q = finished ? null : items[index];
     return ListView(
@@ -1019,30 +977,22 @@ class _QuizState extends State<_Quiz> {
         if (q == null) ...[
           hub.banner(
             '${items.length - missed.length} / ${items.length}',
-            t('Your result', 'ഫലം', 'نتيجتك'),
+            strings.learningYourResult,
             progress: (items.length - missed.length) / items.length,
           ),
           gap,
           if (missed.isNotEmpty) ...[
-            hub.action(
-              t(
-                'Retry missed questions',
-                'തെറ്റിയവ വീണ്ടും ചെയ്യുക',
-                'أعد الأسئلة الخاطئة',
-              ),
-              Icons.refresh,
-              () {
-                setState(() {
-                  items = missed.toList()..shuffle();
-                  missed.clear();
-                  index = 0;
-                  choice = null;
-                  order.shuffle();
-                  review = true;
-                });
-                scroll.jumpTo(0);
-              },
-            ),
+            hub.action(strings.learningRetryMissedQuestions, Icons.refresh, () {
+              setState(() {
+                items = missed.toList()..shuffle();
+                missed.clear();
+                index = 0;
+                choice = null;
+                order.shuffle();
+                review = true;
+              });
+              scroll.jumpTo(0);
+            }),
             gap,
             for (final item in missed) ...[
               hub.panel([
@@ -1054,16 +1004,10 @@ class _QuizState extends State<_Quiz> {
               gap,
             ],
           ] else
-            hub.text(
-              t(
-                'Every answer was correct!',
-                'എല്ലാ ഉത്തരങ്ങളും ശരിയാണ്!',
-                'كل الإجابات صحيحة!',
-              ),
-            ),
+            hub.text(strings.learningEveryAnswerWasCorrect),
           gap,
           hub.action(
-            t('Done', 'കഴിഞ്ഞു', 'تم'),
+            strings.learningDone,
             Icons.check,
             () => Navigator.pop(context),
           ),
@@ -1082,9 +1026,7 @@ class _QuizState extends State<_Quiz> {
             hub.panel([hub.text(q.explanation)]),
             gap,
             hub.action(
-              index + 1 == items.length
-                  ? t('See results', 'ഫലം കാണുക', 'النتائج')
-                  : hub.next,
+              index + 1 == items.length ? strings.learningSeeResults : hub.next,
               Icons.arrow_forward_rounded,
               () {
                 setState(() {

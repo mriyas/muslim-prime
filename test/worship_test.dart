@@ -50,7 +50,7 @@ void main() {
       await tap(['Next', 'അടുത്തത്', 'التالي'][l]);
       await tap(['Next', 'അടുത്തത്', 'التالي'][l]);
       expect(find.text('اللَّهُ أَكْبَرُ'), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tap(
         [
@@ -75,7 +75,7 @@ void main() {
         findsOneWidget,
       );
       for (int j = 0; j < 3; j++) {
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
       await tap(['Fiqh & fasting', 'ഫിഖ്ഹും നോമ്പും', 'الفقه والصيام'][l]);
@@ -125,7 +125,7 @@ void main() {
         (await SharedPreferences.getInstance()).getString('worship.school'),
         isNull,
       );
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tap(
         [
@@ -143,7 +143,7 @@ void main() {
       );
       expect(find.textContaining('اهْدِنِي'), findsOneWidget);
       for (int j = 0; j < 2; j++) {
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
       await tap(['Fajr · 2', 'സുബ്ഹ് · 2', 'الفجر · 2'][l]);
@@ -204,12 +204,12 @@ void main() {
             find.text('1 / ${name.endsWith('3') ? 32 : 39}'),
             findsOneWidget,
           );
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
         }
         await tap('Janazah');
         expect(find.text('Janazah · Shafi‘i example'), findsOneWidget);
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         var current = 'Overview';
         for (final choice in ['Shafi‘i', 'Maliki', 'Hanbali', 'Hanafi']) {
@@ -258,7 +258,7 @@ void main() {
             ),
             findsOneWidget,
           );
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           await tap('Outside Namaz');
           for (int n = 0; n < (choice == 'Shafi‘i' ? 4 : 3); n++) {
@@ -297,7 +297,7 @@ void main() {
             findsOneWidget,
           );
           for (int n = 0; n < 2; n++) {
-            await tester.pageBack();
+            await tester.tap(find.byType(BackButton));
             await tester.pumpAndSettle();
           }
           await tester.scrollUntilVisible(
@@ -313,9 +313,9 @@ void main() {
             ),
             findsOneWidget,
           );
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           await tap('Fiqh & fasting');
           expect(find.text('$choice · Fiqh'), findsOneWidget);
@@ -345,7 +345,7 @@ void main() {
             }
             await tap(topic);
           }
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
           await tap('Fajr · 2');
           await tester.tap(find.byIcon(Icons.format_list_numbered));
@@ -374,10 +374,10 @@ void main() {
           }
           Navigator.pop(tester.element(find.byType(BottomSheet)));
           await tester.pumpAndSettle();
-          await tester.pageBack();
+          await tester.tap(find.byType(BackButton));
           await tester.pumpAndSettle();
         }
-        await tester.pageBack();
+        await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         await tap('Namaz & purification');
         expect(find.text('Hanafi'), findsOneWidget);

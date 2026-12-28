@@ -12,24 +12,31 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_language.dart';
 import 'arabic_font.dart';
 import 'coach.dart';
 import 'corpus.dart';
 import 'dua_catalog.dart';
 import 'giving.dart';
+import 'history.dart';
 import 'journey_data.dart';
-import 'languages.dart';
+import 'l10n/generated/app_localizations.dart';
 import 'lessons.dart';
+import 'localized_content.dart';
 import 'main.dart' show pine, ink, paper;
 import 'masbooq.dart';
 import 'ornament.dart';
 import 'practice.dart';
 import 'prayer_location.dart';
 import 'prayers.dart';
+import 'prophet_catalog.dart';
+import 'prophets.dart';
 import 'quran_data.dart' show surahStarts, surahTitles;
 import 'reader.dart';
 import 'recitation.dart' show khatamRead, Recitations, surah, ayah, reference;
 import 'sky.dart';
+import 'stickers.dart';
+import 'verse_story.dart';
 import 'voice.dart' show speech;
 
 part 'devotions.dart';
@@ -69,7 +76,7 @@ class Daily extends StatefulWidget {
     final home = key.currentState as _DailyState?;
     if (home == null) return;
     await home.page(
-      home.t('Recitation check', 'പാരായണ പരിശീലനം', 'مراجعة التلاوة'),
+      home.strings.dailyRecitationCheck,
       (_) => _Academy(home, prefs, recitation: id, session: session),
     );
   }
@@ -77,11 +84,12 @@ class Daily extends StatefulWidget {
   final String? Function()? voicePath;
   final Widget study;
   final int lang;
+  final AppLanguage? language;
   final Corpus? corpus;
   final Speaker speak;
   final ValueChanged<Passage>? ask;
   final VoidCallback stop, quran, hadith;
-  final ValueChanged<int>? onLanguage;
+  final ValueChanged<AppLanguage>? onLanguage;
   final bool recording;
   final PrayerGeocoder geocoder;
   const Daily({
@@ -91,6 +99,7 @@ class Daily extends StatefulWidget {
     this.voicePath,
     required this.study,
     required this.lang,
+    this.language,
     required this.corpus,
     required this.speak,
     required this.stop,
@@ -121,17 +130,19 @@ class _DailyState extends State<Daily> {
   Schedule? get schedule =>
       point == null ? null : Schedule(point!, method, hanafi);
   int get lang => widget.lang;
-  String t(String en, String ml, String ar) => [en, ml, ar][lang];
-  TextDirection get dir => lang == 2 ? TextDirection.rtl : TextDirection.ltr;
-  String get prayers => t('Prayers', 'നമസ്കാരം', 'الصلاة');
-  String get locate => t('Set location', 'സ്ഥലം നൽകുക', 'حدد الموقع');
-  String get qibla => t('Qibla', 'ഖിബ്‌ല', 'القبلة');
-  String get tasbeeh => t('Tasbeeh', 'തസ്ബീഹ്', 'التسبيح');
-  String get calendar => t('Calendar', 'കലണ്ടർ', 'التقويم');
-  String get duas => t('Duas', 'ദുആകൾ', 'الأدعية');
-  String get morning => t('Morning Adhkar', 'പ്രഭാത ദിക്റുകൾ', 'أذكار الصباح');
-  String get evening => t('Evening Adhkar', 'സായാഹ്ന ദിക്റുകൾ', 'أذكار المساء');
-  String get settings => t('Prayer settings', 'ക്രമീകരണം', 'إعدادات الصلاة');
+  AppLanguage get selectedLanguage =>
+      widget.language ?? AppLanguage.forContent(lang);
+  AppLocalizations get strings => selectedLanguage.strings;
+  TextDirection get dir => Directionality.of(context);
+  String get prayers => strings.prayers;
+  String get locate => strings.setLocation;
+  String get qibla => strings.qibla;
+  String get tasbeeh => strings.tasbeeh;
+  String get calendar => strings.calendar;
+  String get duas => strings.duas;
+  String get morning => strings.morning;
+  String get evening => strings.evening;
+  String get settings => strings.settings;
 
   // Resolve only when a location label is shown. Share the request across
   // the timetable, settings and live compass without storing the address.
@@ -158,9 +169,7 @@ class _DailyState extends State<Daily> {
       future: name,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return Text(
-            t('Finding place…', 'സ്ഥലം കണ്ടെത്തുന്നു…', 'جارٍ تحديد الموقع…'),
-          );
+          return Text(strings.findingPlace);
         }
         final label = snapshot.data;
         if (label == null) {
@@ -172,13 +181,7 @@ class _DailyState extends State<Daily> {
               TextButton.icon(
                 icon: const Icon(Icons.refresh),
                 onPressed: retry,
-                label: Text(
-                  t(
-                    'Retry place lookup',
-                    'വീണ്ടും തിരയുക',
-                    'إعادة البحث عن المكان',
-                  ),
-                ),
+                label: Text(strings.retryPlaceLookup),
               ),
             ],
           );
@@ -255,8 +258,11 @@ class _DailyState extends State<Daily> {
       mask = p.getInt('alerts') ?? 0;
       lead = p.getInt('lead') ?? 0;
     });
-    final l = p.getInt('lang') ?? 0;
-    if (l != lang) widget.onLanguage?.call(l);
+    final saved = AppLanguage.restore(p);
+    if (saved != selectedLanguage) widget.onLanguage?.call(saved);
+    if (!p.containsKey(AppLanguage.preference) && p.containsKey('lang')) {
+      await p.setString(AppLanguage.preference, saved.code);
+    }
     await sync();
   }
 
@@ -266,8 +272,8 @@ class _DailyState extends State<Daily> {
     if (lang != old.lang || widget.geocoder != old.geocoder) {
       _placeName = null;
     }
-    if (lang != old.lang) {
-      prefs?.setInt('lang', lang);
+    if (widget.language != old.language || lang != old.lang) {
+      prefs?.setString(AppLanguage.preference, selectedLanguage.code);
       sync();
     }
   }
@@ -277,13 +283,23 @@ class _DailyState extends State<Daily> {
     try {
       final value = await bridge.invokeMethod<bool>('sync', {
         'events': jsonEncode(
-          schedule?.events(DateTime.now(), lang, mask, lead) ?? [],
+          schedule?.events(
+                DateTime.now(),
+                lang,
+                mask,
+                lead,
+                names: strings.prayerLabels,
+              ) ??
+              [],
         ),
         'sound': sound,
+        'openPrime': strings.openPrime,
+        'adhanLabel': strings.notificationAdhan,
+        'remindersLabel': strings.prayerReminders,
       });
       if (mounted && value != precise) setState(() => precise = value ?? false);
     } on PlatformException {
-      if (mounted) message('Android reminders unavailable');
+      if (mounted) message(strings.androidRemindersUnavailable);
     }
   }
 
@@ -362,21 +378,13 @@ class _DailyState extends State<Daily> {
       ),
     ),
   );
-  Widget get language => DropdownButtonHideUnderline(
-    child: DropdownButton<int>(
-      value: lang,
-      style: const TextStyle(
-        color: ink,
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-      items: [
-        for (int i = 0; i < 3; i++)
-          DropdownMenuItem(value: i, child: Text(languages[i])),
-      ],
-      onChanged: widget.onLanguage == null
-          ? null
-          : (v) => widget.onLanguage!(v!),
+  Widget get language => LanguagePicker(
+    selectedLanguage,
+    widget.onLanguage,
+    style: const TextStyle(
+      color: ink,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
     ),
   );
   Widget header() => Row(
@@ -409,7 +417,7 @@ class _DailyState extends State<Daily> {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 11),
-          child: DropdownButtonHideUnderline(child: language),
+          child: language,
         ),
       ),
     ],
@@ -426,13 +434,13 @@ class _DailyState extends State<Daily> {
       next = null;
     }
     final remaining = next?.$2.difference(now);
-    final names = prayerNames[lang];
+    final names = strings.prayerLabels;
     final target = next?.$1;
     return panel(
       Column(
         children: [
           CustomPaint(
-            painter: Skyline(lang == 2),
+            painter: Skyline(dir == TextDirection.rtl),
             child: Container(
               alignment: AlignmentDirectional.centerStart,
               constraints: const BoxConstraints(minHeight: 202),
@@ -443,24 +451,22 @@ class _DailyState extends State<Daily> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      t('NEXT PRAYER', 'അടുത്ത നമസ്കാരം', 'الصلاة القادمة'),
+                      strings.nextPrayer,
                       style: TextStyle(
                         fontSize: 12,
                         color: gold,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: lang == 0 ? 1.8 : 0,
+                        letterSpacing: selectedLanguage == AppLanguage.english
+                            ? 1.8
+                            : 0,
                       ),
                     ),
                     const SizedBox(height: 10),
                     if (next == null) ...[
                       Text(
                         point == null
-                            ? t('Prayer times', 'നമസ്കാര സമയം', 'مواقيت الصلاة')
-                            : t(
-                                'Times unavailable',
-                                'സമയം ലഭ്യമല്ല',
-                                'الأوقات غير متاحة',
-                              ),
+                            ? strings.prayerTimes
+                            : strings.dailyTimesUnavailable,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 28,
@@ -501,7 +507,7 @@ class _DailyState extends State<Daily> {
                       ),
                       gap,
                       Text(
-                        '${t("In", "ശേഷം", "بعد")}  ${two(remaining!.inHours)}:${two(remaining.inMinutes % 60)}:${two(remaining.inSeconds % 60)}',
+                        '${strings.dailyIn}  ${two(remaining!.inHours)}:${two(remaining.inMinutes % 60)}:${two(remaining.inSeconds % 60)}',
                         style: const TextStyle(
                           fontFeatures: [FontFeature.tabularFigures()],
                           color: gold,
@@ -566,11 +572,7 @@ class _DailyState extends State<Daily> {
       child: Column(
         children: [
           Text(
-            t(
-              'Your support helps us maintain Muslim Prime and reach more of the Ummah. May Allah reward your generosity.',
-              'മുസ്‌ലിം പ്രൈമിന്റെ പരിപാലനത്തിനും ഉമ്മത്തിലെ കൂടുതൽ പേരിലേക്ക് ആപ്പ് എത്തിക്കാനും നിങ്ങളുടെ സഹായം ഉപകരിക്കും. അല്ലാഹു നിങ്ങൾക്ക് അർഹമായ പ്രതിഫലം നൽകട്ടെ.',
-              'بدعمكم نواصل صيانة تطبيق مسلم برايم ونصل إلى المزيد من أبناء أمتنا. جزاكم الله خيرًا.',
-            ),
+            strings.dailyYourSupportHelpsUsMaintainMuslimPrime,
             textAlign: TextAlign.center,
             style: const TextStyle(color: ink, height: 1.5),
           ),
@@ -584,9 +586,9 @@ class _DailyState extends State<Daily> {
               minimumSize: const Size(0, 48),
             ),
             icon: const Icon(Icons.coffee_outlined),
-            label: const Text(
-              'Buy me a coffee',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            label: Text(
+              strings.studyBuyMeACoffee,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -609,7 +611,7 @@ class _DailyState extends State<Daily> {
               Text(dateLabel(now), style: const TextStyle(color: muted)),
               const Text('·'),
               Text(
-                hijri(now, adjustment, lang),
+                hijri(now, adjustment, lang, months: strings.hijriMonths),
                 style: const TextStyle(
                   color: pine,
                   fontWeight: FontWeight.w600,
@@ -658,18 +660,111 @@ class _DailyState extends State<Daily> {
       const SizedBox(height: 24),
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [growthLink(), gap, learningLink()],
+        children: [
+          growthLink(),
+          gap,
+          learningLink(),
+          gap,
+          panel(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xffc5dfef),
+                  child: Icon(
+                    Icons.history_edu_rounded,
+                    color: Color(0xff265a85),
+                  ),
+                ),
+                title: const Text('Islamic History', style: titleStyle),
+                subtitle: Text(
+                  '${historyStories.length} stories · ${historyChapters.length} chapters\nAdam to Muhammad ﷺ · English',
+                ),
+                trailing: const Icon(Icons.chevron_right, color: pine),
+              ),
+            ),
+            color: const Color(0xffeaf4fa),
+            tap: () async {
+              final store = prefs ?? await SharedPreferences.getInstance();
+              if (mounted) {
+                await page(
+                  'Islamic History',
+                  (_) => HistoryLibrary((story) async {
+                    final library = widget.corpus;
+                    if (library == null) {
+                      throw StateError('Library unavailable');
+                    }
+                    return story.readSources(library.db);
+                  }, store),
+                );
+              }
+            },
+          ),
+          gap,
+          panel(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 8,
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: gold,
+                  foregroundColor: Color(0xff75420c),
+                  child: Icon(Icons.auto_stories_outlined),
+                ),
+                title: const Text(
+                  'Prophets & their stories',
+                  style: titleStyle,
+                ),
+                subtitle: Text(
+                  'Adam to Muhammad ﷺ\n${prophetStories.length} stories · English',
+                ),
+                trailing: const Icon(Icons.chevron_right, color: pine),
+              ),
+            ),
+            color: const Color(0xfffff4de),
+            tap: () async {
+              final store = prefs ?? await SharedPreferences.getInstance();
+              if (mounted) {
+                await page(
+                  'Prophets & their stories',
+                  (_) => ProphetLibrary(store),
+                );
+              }
+            },
+          ),
+        ],
       ),
       if (!ramadanActive) ...[gap, seasonLink()],
       gap,
       journeyLink(),
+      if (Platform.isAndroid || Platform.isIOS) ...[
+        gap,
+        panel(
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 8,
+            ),
+            leading: Image.asset('assets/stickers/mp_daily.png', width: 44),
+            title: const Text('Islamic stickers', style: titleStyle),
+            subtitle: const Text('10 packs · 200 stickers for WhatsApp'),
+            trailing: const Icon(Icons.chevron_right, color: pine),
+          ),
+          color: const Color(0xffe1f2ea),
+          tap: () => page('Islamic stickers', (_) => const StickerLibrary()),
+        ),
+      ],
       const SizedBox(height: 18),
       verse(),
       const SizedBox(height: 23),
-      Text(
-        t('Daily Adhkar', 'ദിവസേനയുള്ള ദിക്റുകൾ', 'الأذكار اليومية'),
-        style: titleStyle,
-      ),
+      Text(strings.dailyAdhkar, style: titleStyle),
       const SizedBox(height: 11),
       panel(
         Column(
@@ -710,7 +805,7 @@ class _DailyState extends State<Daily> {
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(t('Adhan preview', 'ബാങ്ക് കേൾക്കുക', 'معاينة الأذان')),
+        title: Text(strings.adhanPreview),
         content: const SingleChildScrollView(
           child: SelectableText(
             'Azan.ogg · Andrewler (2022)\nWikimedia Commons · CC BY-SA 4.0\nhttps://commons.wikimedia.org/wiki/File:Azan.ogg\nhttps://creativecommons.org/licenses/by-sa/4.0/',
@@ -720,7 +815,7 @@ class _DailyState extends State<Daily> {
           FilledButton.icon(
             onPressed: () => Navigator.pop(c),
             icon: const Icon(Icons.stop),
-            label: Text(t('Stop', 'നിർത്തുക', 'إيقاف')),
+            label: Text(strings.stop),
           ),
         ],
       ),
@@ -734,9 +829,7 @@ class _DailyState extends State<Daily> {
     widget.stop();
     if (i > 2) {
       if (widget.corpus == null) {
-        message(
-          t('Library unavailable', 'ശേഖരം ലഭ്യമല്ല', 'المكتبة غير متاحة'),
-        );
+        message(strings.libraryUnavailable);
         return;
       }
       (i == 3 ? widget.quran : widget.hadith)();
@@ -748,11 +841,11 @@ class _DailyState extends State<Daily> {
   @override
   Widget build(BuildContext context) {
     final labels = [
-      t('Today', 'ഇന്ന്', 'اليوم'),
+      strings.today,
       prayers,
-      t('Ask AI', 'AI', 'اسأل'),
-      t('Quran', 'ഖുർആൻ', 'القرآن'),
-      t('Hadith', 'ഹദീസ്', 'الحديث'),
+      strings.askAI,
+      strings.quran,
+      strings.hadith,
     ];
     const icons = [
       Icons.home_rounded,
@@ -835,13 +928,17 @@ class _DailyState extends State<Daily> {
             ),
           ],
         ),
-        Text('${dateLabel(now)} · ${hijri(now, adjustment, lang)}'),
+        Text(
+          '${dateLabel(now)} · ${hijri(now, adjustment, lang, months: strings.hijriMonths)}',
+        ),
         gap,
         panel(
           ListTile(
             leading: const Icon(Icons.location_on_outlined),
             title: locationLabel(point, placeName),
-            subtitle: Text('$method · ${now.timeZoneName}'),
+            subtitle: Text(
+              '${strings.contentLabel(method)} · ${now.timeZoneName}',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: configure,
           ),
@@ -851,13 +948,7 @@ class _DailyState extends State<Daily> {
           FilledButton(
             onPressed: configure,
             child: Text(
-              point == null
-                  ? locate
-                  : t(
-                      'Times unavailable here',
-                      'സമയം ലഭ്യമല്ല',
-                      'الأوقات غير متاحة',
-                    ),
+              point == null ? locate : strings.dailyTimesUnavailableHere,
             ),
           )
         else ...[
@@ -879,7 +970,7 @@ class _DailyState extends State<Daily> {
                       ),
                     ),
                     title: Text(
-                      prayerNames[lang][i],
+                      strings.prayerLabels[i],
                       style: TextStyle(
                         fontWeight: i == next
                             ? FontWeight.w800
@@ -894,11 +985,7 @@ class _DailyState extends State<Daily> {
                           const SizedBox(width: 48)
                         else
                           IconButton(
-                            tooltip: t(
-                              'Toggle reminder',
-                              'ഓർമ്മപ്പെടുത്തൽ',
-                              'تبديل التذكير',
-                            ),
+                            tooltip: strings.dailyToggleReminder,
                             onPressed: () => toggle(i),
                             icon: Icon(
                               mask & (1 << i) == 0
@@ -919,18 +1006,12 @@ class _DailyState extends State<Daily> {
           if (Platform.isAndroid) ...[
             SwitchListTile(
               secondary: IconButton(
-                tooltip: t('Preview', 'കേൾക്കുക', 'معاينة'),
+                tooltip: strings.preview,
                 icon: const Icon(Icons.play_circle_outline),
                 onPressed: preview,
               ),
-              title: Text(t('Adhan sound', 'ബാങ്ക് ശബ്ദം', 'صوت الأذان')),
-              subtitle: Text(
-                t(
-                  'Off uses your notification tone',
-                  'ഓഫ് ചെയ്താൽ അറിയിപ്പ് ശബ്ദം',
-                  'عند الإيقاف تستخدم نغمة الإشعارات',
-                ),
-              ),
+              title: Text(strings.adhanSound),
+              subtitle: Text(strings.dailyOffUsesYourNotificationTone),
               value: sound,
               onChanged: (v) {
                 setState(() => sound = v);
@@ -939,9 +1020,7 @@ class _DailyState extends State<Daily> {
               },
             ),
             ListTile(
-              title: Text(
-                t('Early reminder', 'മുൻകൂർ അറിയിപ്പ്', 'تذكير مبكر'),
-              ),
+              title: Text(strings.earlyReminder),
               trailing: DropdownButton<int>(
                 value: lead,
                 items: [
@@ -961,20 +1040,10 @@ class _DailyState extends State<Daily> {
             if (!precise)
               TextButton(
                 onPressed: () => bridge.invokeMethod('exact'),
-                child: Text(
-                  t(
-                    'Allow exact alarms to prevent delays',
-                    'കൃത്യ സമയത്തിന് അനുമതി നൽകുക',
-                    'اسمح بالمنبهات الدقيقة لتجنب التأخير',
-                  ),
-                ),
+                child: Text(strings.dailyAllowExactAlarmsToPreventDelays),
               ),
             Text(
-              t(
-                'Tap a bell for alerts. Open the app every 35 days and after traveling to refresh times. Android may shorten audio.',
-                'ബെൽ അമർത്തി അറിയിപ്പുകൾ നേടുക. യാത്രയ്ക്ക് ശേഷവും 35 ദിവസത്തിലൊരിക്കലും ആപ്പ് തുറക്കുക.',
-                'اضغط الجرس للتنبيهات. افتح التطبيق كل ٣٥ يوماً وبعد السفر لتحديث الأوقات.',
-              ),
+              strings.dailyTapABellForAlertsOpenThe,
               style: const TextStyle(color: muted),
             ),
           ],
@@ -993,13 +1062,7 @@ class _DailyState extends State<Daily> {
     if (mask & (1 << i) == 0 &&
         await bridge.invokeMethod<bool>('enable') != true) {
       if (mounted) {
-        message(
-          t(
-            'Enable notifications in Android settings',
-            'അറിയിപ്പുകൾ അനുവദിക്കുക',
-            'فعّل الإشعارات في الإعدادات',
-          ),
-        );
+        message(strings.dailyEnableNotificationsInAndroidSettings);
       }
       return;
     }
@@ -1043,13 +1106,7 @@ class _DailyState extends State<Daily> {
                 !b.isFinite ||
                 a.abs() > 90 ||
                 b.abs() > 180) {
-              update(
-                () => error = t(
-                  'Enter valid coordinates',
-                  'ശരിയായ സ്ഥലം നൽകുക',
-                  'أدخل إحداثيات صحيحة',
-                ),
-              );
+              update(() => error = strings.dailyEnterValidCoordinates);
               return false;
             }
             selectPoint(Coordinates(a, b));
@@ -1078,35 +1135,15 @@ class _DailyState extends State<Daily> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text(
-                t(
-                  'Use your current location once or enter coordinates. Times use the phone’s time zone.',
-                  'സ്ഥലം കണ്ടെത്തുക അല്ലെങ്കിൽ അക്ഷാംശവും രേഖാംശവും നൽകുക. ഫോണിലെ സമയ മേഖല ഉപയോഗിക്കുന്നു.',
-                  'استخدم موقعك مرة واحدة أو أدخل الإحداثيات. الأوقات حسب منطقة الهاتف الزمنية.',
-                ),
-              ),
+              Text(strings.dailyUseYourCurrentLocationOnceOrEnter),
               if (widget.geocoder.available)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    t(
-                      'Show place name',
-                      'സ്ഥലത്തിന്റെ പേര് കാണിക്കുക',
-                      'عرض اسم المكان',
-                    ),
-                  ),
+                  title: Text(strings.showPlaceName),
                   subtitle: Text(
                     widget.geocoder.usesGoogleMaps
-                        ? t(
-                            'Sends coordinates to Google Maps to find the place name.',
-                            'സ്ഥലത്തിന്റെ പേര് കണ്ടെത്താൻ അക്ഷാംശവും രേഖാംശവും Google Maps-ലേക്ക് അയയ്ക്കും.',
-                            'يرسل الإحداثيات إلى خرائط Google لمعرفة اسم المكان.',
-                          )
-                        : t(
-                            'Your phone’s location service may look up coordinates online.',
-                            'ഫോണിലെ ലൊക്കേഷൻ സേവനം ഓൺലൈനായി സ്ഥലം തിരഞ്ഞേക്കാം.',
-                            'قد تبحث خدمة الموقع في هاتفك عن الإحداثيات عبر الإنترنت.',
-                          ),
+                        ? strings.googlePlaceNotice
+                        : strings.devicePlaceNotice,
                   ),
                   value: showName,
                   onChanged: (value) => update(() {
@@ -1126,11 +1163,7 @@ class _DailyState extends State<Daily> {
                       }),
                     ),
                     trailing: IconButton(
-                      tooltip: t(
-                        'Edit coordinates',
-                        'സ്ഥാനം തിരുത്തുക',
-                        'تعديل الإحداثيات',
-                      ),
+                      tooltip: strings.editCoordinates,
                       onPressed: () => update(() => editing = true),
                       icon: const Icon(Icons.edit_outlined),
                     ),
@@ -1169,36 +1202,21 @@ class _DailyState extends State<Daily> {
                             ),
                           );
                         } catch (_) {
-                          error = t(
-                            'Check location access or enter coordinates below.',
-                            'സ്ഥല അനുമതി പരിശോധിക്കുക',
-                            'تحقق من إذن الموقع أو أدخل الإحداثيات',
-                          );
+                          error = strings
+                              .dailyCheckLocationAccessOrEnterCoordinatesBelow;
                         }
                         if (c.mounted) update(() => loading = false);
                       },
                 icon: const Icon(Icons.my_location),
-                label: Text(
-                  loading
-                      ? '…'
-                      : t('Use my location', 'എന്റെ സ്ഥലം', 'استخدم موقعي'),
-                ),
+                label: Text(loading ? '…' : strings.useLocation),
               ),
               if (editing) ...[
                 gap,
                 Row(
                   children: [
-                    field(
-                      lat,
-                      t('Latitude', 'അക്ഷാംശം', 'خط العرض'),
-                      (v) => lat = v,
-                    ),
+                    field(lat, strings.latitude, (v) => lat = v),
                     const SizedBox(width: 10),
-                    field(
-                      lon,
-                      t('Longitude', 'രേഖാംശം', 'خط الطول'),
-                      (v) => lon = v,
-                    ),
+                    field(lon, strings.longitude, (v) => lon = v),
                   ],
                 ),
                 if (showName)
@@ -1208,13 +1226,7 @@ class _DailyState extends State<Daily> {
                         : () {
                             if (acceptCoordinates()) update(() {});
                           },
-                    child: Text(
-                      t(
-                        'Preview place name',
-                        'സ്ഥലത്തിന്റെ പേര് നോക്കുക',
-                        'معاينة اسم المكان',
-                      ),
-                    ),
+                    child: Text(strings.previewPlaceName),
                   ),
               ],
               gap,
@@ -1222,22 +1234,21 @@ class _DailyState extends State<Daily> {
                 initialValue: choice,
                 isExpanded: true,
                 decoration: InputDecoration(
-                  labelText: t(
-                    'Calculation method',
-                    'കണക്കാക്കുന്ന രീതി',
-                    'طريقة الحساب',
-                  ),
+                  labelText: strings.dailyCalculationMethod,
                 ),
                 items: [
                   for (final m in methods.keys)
-                    DropdownMenuItem(value: m, child: Text(m)),
+                    DropdownMenuItem(
+                      value: m,
+                      child: Text(strings.contentLabel(m)),
+                    ),
                 ],
                 onChanged: (v) => choice = v!,
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: asr,
-                title: Text(t('Hanafi Asr', 'ഹനഫി അസർ', 'العصر الحنفي')),
+                title: Text(strings.hanafiAsr),
                 onChanged: (v) => update(() => asr = v),
               ),
               gap,
@@ -1265,7 +1276,7 @@ class _DailyState extends State<Daily> {
                         sync();
                         Navigator.pop(c);
                       },
-                child: Text(t('Save', 'സംരക്ഷിക്കുക', 'حفظ')),
+                child: Text(strings.save),
               ),
               if (point != null)
                 TextButton(
@@ -1284,13 +1295,7 @@ class _DailyState extends State<Daily> {
                     sync();
                     Navigator.pop(c);
                   },
-                  child: Text(
-                    t(
-                      'Clear location and alerts',
-                      'സ്ഥലവും അറിയിപ്പുകളും നീക്കുക',
-                      'حذف الموقع والتنبيهات',
-                    ),
-                  ),
+                  child: Text(strings.dailyClearLocationAndAlerts),
                 ),
             ],
           );
@@ -1350,26 +1355,14 @@ class _DailyState extends State<Daily> {
                 textAlign: TextAlign.center,
               ),
               Text(
-                t(
-                  'Clockwise from true north',
-                  'വടക്കുനിന്ന് ഘടികാരദിശയിൽ',
-                  'مع عقارب الساعة من الشمال الحقيقي',
-                ),
+                strings.dailyClockwiseFromTrueNorth,
                 textAlign: TextAlign.center,
               ),
               gap,
               Text(
                 rotation == null
-                    ? t(
-                        'Static bearing · point the top north.',
-                        'മുകൾഭാഗം വടക്കോട്ട് വയ്ക്കുക',
-                        'اتجاه ثابت · وجّه الأعلى شمالاً',
-                      )
-                    : t(
-                        'Hold flat in portrait, away from metal. Calibrate with a figure eight.',
-                        'ഫോൺ പരന്ന നിലയിൽ പിടിക്കുക. എട്ട് വരച്ച് കാലിബ്രേറ്റ് ചെയ്യുക.',
-                        'أمسك الهاتف أفقياً بوضع رأسي بعيداً عن المعادن وحرّكه على شكل ٨.',
-                      ),
+                    ? strings.dailyStaticBearingPointTheTopNorth
+                    : strings.dailyHoldFlatInPortraitAwayFromMetal,
                 textAlign: TextAlign.center,
               ),
               gap,
@@ -1390,7 +1383,10 @@ class _DailyState extends State<Daily> {
           padding: const EdgeInsets.all(12),
           children: [
             Center(
-              child: Text(hijri(selected, adjustment, lang), style: titleStyle),
+              child: Text(
+                hijri(selected, adjustment, lang, months: strings.hijriMonths),
+                style: titleStyle,
+              ),
             ),
             CalendarDatePicker(
               initialDate: selected,
@@ -1399,13 +1395,7 @@ class _DailyState extends State<Daily> {
               onDateChanged: (v) => update(() => selected = v),
             ),
             ListTile(
-              title: Text(
-                t(
-                  'Moon sighting adjustment',
-                  'ചന്ദ്രദർശന വ്യത്യാസം',
-                  'تعديل الرؤية',
-                ),
-              ),
+              title: Text(strings.dailyMoonSightingAdjustment),
               trailing: DropdownButton<int>(
                 value: adjustment,
                 items: [
@@ -1439,7 +1429,7 @@ class _DailyState extends State<Daily> {
         if (list != null)
           for (int i = 0; i < 6; i++)
             ListTile(
-              title: Text(prayerNames[lang][i]),
+              title: Text(strings.prayerLabels[i]),
               trailing: Text(clockTime(list[i])),
             ),
       ];

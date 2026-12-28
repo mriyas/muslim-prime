@@ -13,11 +13,14 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
+    private val stickers by lazy { StickerImport(this) }
     private val labels by lazy { LabelScan(this) }
+    private val stories by lazy { VerseStories(this) }
 
     @Deprecated("Activity delegation for system camera and file chooser")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
         if (requestCode == LabelScan.REQUEST) labels.receive(resultCode, data)
+        else if (requestCode == StickerImport.REQUEST) stickers.receive(resultCode, data)
         else super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -71,6 +74,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "prime/stickers").setMethodCallHandler(stickers)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "prime/stories").setMethodCallHandler(stories)
         io.flutter.plugin.common.EventChannel(engine.dartExecutor.binaryMessenger,
             "prime/compass").setStreamHandler(Compass(this))
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/daily").setMethodCallHandler { call, result ->
@@ -94,6 +99,9 @@ class MainActivity : FlutterActivity() {
                 }
                 "sync" -> {
                     getSharedPreferences("daily",0).edit().putString("events",call.argument<String>("events"))
+                        .putString("openPrime", call.argument<String>("openPrime"))
+                        .putString("adhanLabel", call.argument<String>("adhanLabel"))
+                        .putString("remindersLabel", call.argument<String>("remindersLabel"))
                         .putBoolean("sound",call.argument<Boolean>("sound") == true).apply()
                     PrayerReceiver.refresh(this)
                     result.success(PrayerReceiver.exact(this))
@@ -357,6 +365,10 @@ class MainActivity : FlutterActivity() {
     }
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(code,names,grants)
+        if (code == VerseStories.SAVE_PERMISSION) {
+            stories.onSavePermission(grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            return
+        }
         if (code == 905) {
             alerts?.success(grants.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             alerts = null
@@ -369,6 +381,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun onPause() { listening = false; stopPreview(); stopAudio(); super.onPause() }
     override fun onDestroy() {
+        stories.cancel()
         listening=false
         phoneWorker.execute { recitation?.close() }
         phoneWorker.shutdown()

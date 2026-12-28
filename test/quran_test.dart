@@ -16,6 +16,8 @@ import 'package:muslim_prime/quran.dart';
 import 'package:muslim_prime/quran_data.dart';
 import 'package:muslim_prime/recitation.dart';
 import 'package:muslim_prime/tajweed.dart';
+import 'package:muslim_prime/verse_frames.dart';
+import 'package:muslim_prime/verse_story.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -104,10 +106,21 @@ class _PracticeSession extends PhoneSession {
   }
 }
 
+class _Routes extends NavigatorObserver {
+  late Route<dynamic> last;
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    last = route;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<Map<String, Object?>> docs;
+  late List alafasy, husary;
   setUpAll(() async {
+    alafasy = await alafasyClipTimes;
+    husary = await husaryClipTimes;
     sqfliteFfiInit();
     final dir = await Directory.systemTemp.createTemp('prime-quran');
     final file = File('${dir.path}/quran.db');
@@ -124,6 +137,164 @@ void main() {
     await db.close();
     await dir.delete(recursive: true);
   });
+  for (final mushaf in [false, true]) {
+    testWidgets('Share the tapped ayah with reader settings, Mushaf=$mushaf', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'q.mushaf': mushaf,
+        'q.last': 1,
+        'q.voice': 1,
+        'q.translation.0': 1,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final routes = _Routes();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorObservers: [routes],
+          home: QuranLibrary(
+            Corpus(_Database(docs), Int8List(0)),
+            0,
+            (_, _) async {},
+            () {},
+            prefs,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('CONTINUE READING'));
+      await tester.pumpAndSettle();
+      if (mushaf) {
+        final word = (docs[1]['ar'] as String).split(' ').first;
+        final paragraph = tester
+            .renderObjectList<RenderParagraph>(find.byType(RichText))
+            .firstWhere((p) => p.text.toPlainText().contains(word));
+        final offset = paragraph.text.toPlainText().indexOf(word);
+        final box = paragraph
+            .getBoxesForSelection(
+              TextSelection(
+                baseOffset: offset,
+                extentOffset: offset + word.length,
+              ),
+            )
+            .first;
+        await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Share verse video'));
+      } else {
+        final button = find.byKey(const ValueKey('share-verse-2'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+      }
+      // Inspect the pushed page before the platform media players initialize.
+      final route = routes.last as MaterialPageRoute<void>;
+      final editor = route.builder(
+        tester.element(find.byType(QuranLibrary, skipOffstage: false)),
+      ) as VerseStory;
+      expect(editor.verse.id, 2);
+      expect(editor.voice, 1);
+      expect(editor.language, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('Each line starts with its first recited word for both voices', (
+    tester,
+  ) async {
+    for (final data in [alafasy, husary]) {
+      expect(data.length, 6236);
+      for (final id in [8, 262, 289, 650]) {
+        final verse = Passage(docs[id - 1]);
+        final spans = data[id - 1] as List;
+        final plan = VerseTimeline.build(
+          verse: verse,
+          language: 1,
+          font: 'QPCHafs',
+          size: 30,
+          durationMs: 260000,
+          timings: spans,
+        );
+        var word = id == 8 ? 4 : 0;
+        for (final (i, frame) in plan.frames.indexed) {
+          if (i > 0 && spans[word] != null) {
+            expect(frame.startMs, spans[word][0]);
+          }
+          word += frame.arabic.split(' ').length;
+        }
+        expect(word, spans.length);
+      }
+    }
+  });
+
+  testWidgets('Long ayahs keep the complete text and fixed surah reference', (
+    tester,
+  ) async {
+    for (final (s, a) in [(4, 157), (2, 282), (114, 6)]) {
+      final verse = Passage(docs[surahStarts[s - 1] + a - 2]);
+      final plan = VerseTimeline.build(
+        verse: verse,
+        language: 0,
+        font: 'QPCHafs',
+        size: 30,
+        durationMs: 150000,
+        timings: alafasy[verse.id - 1],
+      );
+      final frames = plan.frames;
+      expect(frames.map((f) => f.arabic).join(' '), verse.text(2));
+      expect(
+        frames.map((f) => f.translation).toSet().join(' '),
+        plainTranslation(verse, 0),
+      );
+      expect(frames.first.startMs, 0);
+      if (s != 114) expect(frames.length, greaterThan(1));
+      for (final (index, frame) in frames.indexed) {
+        expect(plan.indexAt(Duration(milliseconds: frame.startMs)), index);
+      }
+      expect(
+        plan.indexAt(const Duration(milliseconds: 150000)),
+        frames.length - 1,
+      );
+      final frame = frames.last;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FittedBox(
+              child: VerseOverlay(
+                verse: verse,
+                frame: frame,
+                voice: 0,
+                arabicFont: 'QPCHafs',
+                translationFont: 'serif',
+                arabicColor: Colors.white,
+                translationColor: Colors.white,
+                arabicSize: 30,
+                translationSize: 17,
+              ),
+            ),
+          ),
+        ),
+      );
+      final arabic = find.text(frame.arabic);
+      final translation = find.text(frame.translation);
+      final heading = find.text(String.fromCharCode(0xe000 + s));
+      final reference = find.text('QURAN - $s : $a');
+      expect(
+        tester.getBottomLeft(arabic).dy,
+        lessThan(tester.getTopLeft(translation).dy),
+      );
+      expect(
+        tester.getBottomLeft(translation).dy,
+        lessThan(tester.getTopLeft(heading).dy),
+      );
+      expect(
+        tester.getBottomLeft(reference).dy,
+        lessThan(tester.getTopLeft(find.text('Muslim Prime')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test(
     'Studio checks order, repetitions, annotations and missed lesson priority',
     () {
@@ -322,7 +493,7 @@ void main() {
         expect(find.text('Recitation summary'), findsOneWidget);
         expect(find.text('1 red'), findsOneWidget);
         expect(find.text('1 orange'), findsOneWidget);
-        expect(find.text('Review words · 2 / 4'), findsOneWidget);
+        expect(find.text('All words · 4'), findsOneWidget);
         final line = Passage(docs.first).text(2);
         final paragraph = tester
             .renderObjectList<RenderParagraph>(find.byType(RichText))
@@ -348,7 +519,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('review-list')));
         await tester.pumpAndSettle();
-        expect(find.text('Words to practice'), findsOneWidget);
+        expect(find.text('All words'), findsOneWidget);
         await tester.tap(find.byKey(ValueKey(('review', (1, 2)))));
         await tester.pumpAndSettle();
         expect(played, 2);
@@ -378,7 +549,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('resume-recitation')));
         await tester.pumpAndSettle();
         expect(fresh.prepared, 0);
-        expect(find.text('Review words · 2 / 4'), findsOneWidget);
+        expect(find.text('All words · 4'), findsOneWidget);
         RecitationPage page() =>
             tester.widget<RecitationPage>(find.byType(RecitationPage));
         expect(page().word, 3);
@@ -386,7 +557,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('review-list')));
         await tester.pumpAndSettle();
         expect(find.textContaining('↻ 100%'), findsOneWidget);
-        Navigator.pop(tester.element(find.text('Words to practice')));
+        Navigator.pop(tester.element(find.text('All words')));
         await tester.pumpAndSettle();
         await tester.tap(toggle);
         await tester.pumpAndSettle();
@@ -401,11 +572,53 @@ void main() {
         await tester.tap(toggle);
         fresh.stop.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Review words · 3 / 5'), findsOneWidget);
+        expect(find.text('All words · 6'), findsOneWidget);
+        expect(find.text('1 AI missed'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('review-list')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey(('review', (1, 0)))), findsOneWidget);
+        final missed = find.byKey(const ValueKey(('review', (2, 0))));
+        await tester.ensureVisible(missed);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: missed,
+            matching: find.textContaining('AI missed'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(missed);
+        await tester.pumpAndSettle();
+        expect(find.text('AI missed'), findsOneWidget);
+        await tester.tap(find.text('Done').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('review-done')));
+        await tester.pumpAndSettle();
+        expect(find.text('Recitation summary'), findsNothing);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('resume-recitation')));
+        await tester.pumpAndSettle();
+        expect(find.text('Recitation summary'), findsNothing);
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(fresh.starts.last, (2, 1));
         expect(page().scores[(1, 2)], 35);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(find.text('Recitation summary'), findsNothing);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Recitation summary'));
+        await tester.pumpAndSettle();
+        expect(find.text('1 AI missed'), findsOneWidget);
+        await tester.tap(find.text('Done'));
+        await tester.pumpAndSettle();
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('CONTINUE READING'));
+        await tester.pumpAndSettle();
+        expect(find.text('Recitation summary'), findsNothing);
         await tester.pumpWidget(const SizedBox());
         fresh.resumed.complete();
       },
@@ -711,7 +924,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(find.byTooltip('Listen as I recite'), findsOneWidget);
-        expect(find.text('Review words · 2 / 4'), findsOneWidget);
+        expect(find.text('All words · 5'), findsOneWidget);
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
         if (!mode) {

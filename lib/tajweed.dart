@@ -257,6 +257,7 @@ class RecitationFlow {
   // only the matched phone offsets of the unfinished word.
   final Set<int> _prefix = {};
   FlowPoint? suspect;
+  bool _awaitingContext = false;
   bool mistake = false, finished = false;
   final bool stopOnMistake;
   RecitationFlow(this.verses, this.origin, {this.stopOnMistake = false})
@@ -276,7 +277,9 @@ class RecitationFlow {
   // Match the newest audio backwards. A free start on the reversed text
   // allows an unfinished final word. Compare only real word boundaries at
   // the other end, so stale audio before a gap cannot grade skipped words.
-  bool _relocate(List<Phone> heard, List<FlowPoint> visible) {
+  // Return true both for a confirmed move and for an ambiguous match.
+  // The latter must not fall through to the less selective local alignment.
+  bool _handleGap(List<Phone> heard, List<FlowPoint> visible) {
     if (visible.isEmpty || heard.length < 6) return false;
     final ref = StringBuffer();
     final offsets = <int, FlowPoint>{};
@@ -299,6 +302,7 @@ class RecitationFlow {
     int best = 0, length = 0;
     FlowPoint? start;
     bool ambiguous = false;
+    int runnerUp = -1;
     for (int j = 1; j <= math.min(heard.length, 40); j++) {
       final sound = heard[heard.length - j].sound;
       next[0] = j;
@@ -312,6 +316,16 @@ class RecitationFlow {
       prev = next;
       next = temp;
       if (j < 6) continue;
+      int lowest = n + j, second = lowest;
+      for (final offset in offsets.keys) {
+        final distance = prev[n - offset];
+        if (distance < lowest) {
+          second = lowest;
+          lowest = distance;
+        } else if (distance < second) {
+          second = distance;
+        }
+      }
       for (final entry in offsets.entries) {
         final cost = prev[n - entry.key];
         if (cost > j ~/ 6 || (cost > 0 && j < 9)) continue;
@@ -321,18 +335,40 @@ class RecitationFlow {
           length = j;
           start = entry.value;
           ambiguous = false;
+          runnerUp = second - cost;
         } else if (quality == best && start != entry.value) {
           ambiguous = true;
         }
       }
     }
-    if (start == null || ambiguous) return false;
+    if (start == null) return false;
+    // Even a one-phone difference can be recognition noise. Wait for
+    // more context if two places explain the same audio nearly as well.
+    if (ambiguous || runnerUp <= 1) return true;
     final match = RecitationFlow(verses, start);
     match.accept(heard.sublist(heard.length - length), sliding: false);
     if ((!match.changed && match.inside == 0) ||
         !visible.contains(match.current) ||
         (match.current == current && match.inside <= inside)) {
       return false;
+    }
+    // A new position needs two consecutive, well-supported words. Never
+    // combine evidence across disconnected portions of the viewport.
+    if (visible.length > 1 && match.current != current) {
+      final last = visible.indexOf(match.current);
+      final first = visible.indexOf(start);
+      if (last <= first) return true;
+      for (var i = first; i < last; i++) {
+        if (step(visible[i], 1) != visible[i + 1]) return true;
+      }
+      final complete = match.scores.containsKey(match.current)
+          ? last
+          : last - 1;
+      if (complete <= first ||
+          (match.scores[visible[complete - 1]] ?? 0) < 70 ||
+          (match.scores[visible[complete]] ?? 0) < 70) {
+        return true;
+      }
     }
     origin = start;
     current = match.current;
@@ -405,9 +441,21 @@ class RecitationFlow {
     }
     if (!stopOnMistake &&
         visibleWords != null &&
-        (best <= anchor || costs[m][best] > m * .24) &&
-        _relocate(heard, visibleWords())) {
-      return;
+        (_awaitingContext || best <= anchor || costs[m][best] > m * .24)) {
+      final visible = visibleWords();
+      if (_handleGap(heard, visible)) {
+        _awaitingContext = !changed;
+        return;
+      }
+      // Keep an unresolved tie across overlapping windows. A short, noisy
+      // follow-up should not let the local matcher choose the nearer copy.
+      if (_awaitingContext &&
+          visible.isNotEmpty &&
+          best > anchor &&
+          best > ends[words.indexOf(current)]) {
+        return;
+      }
+      _awaitingContext = costs[m][best] > m * .48;
     }
     final previous = words.indexOf(current);
     FlowPoint? candidate;

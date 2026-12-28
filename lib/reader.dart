@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'arabic_font.dart';
 import 'corpus.dart';
+import 'localized_content.dart';
 
 typedef Speaker = Future<void> Function(String, int);
 
@@ -25,7 +26,6 @@ class PassageView extends StatelessWidget {
     this.citation,
     this.onSaved,
   });
-  String t(String a, String b, String c) => [a, b, c][lang];
   Widget block(String s, int l) => l == 2
       ? ArabicPassage(s)
       : Directionality(
@@ -37,15 +37,16 @@ class PassageView extends StatelessWidget {
         );
   @override
   Widget build(BuildContext context) {
+    final strings = interfaceStrings(context, lang);
     final local = p.text(lang).isNotEmpty ? lang : 2;
     final commentary = p.note(local);
     final label = p.quran
         ? [
-            'Hilali & Khan · annotated translation',
+            strings.studyHilaliKhanAnnotatedTranslation,
             'അൽ മുഖ്തസർ · തഫ്സീർ',
             'التفسير الميسر',
           ][local]
-        : t('Explanation', 'വിശദീകരണം', 'الشرح');
+        : strings.mainExplanation;
     return Card(
       color: Colors.white,
       elevation: 0,
@@ -55,7 +56,9 @@ class PassageView extends StatelessWidget {
         initiallyExpanded: expanded,
         maintainState: false,
         title: Text(
-          citation == null ? p.label : '[$citation] ${p.label}',
+          citation == null
+              ? strings.sourceLabel(p)
+              : '[$citation] ${strings.sourceLabel(p)}',
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
         subtitle: expanded
@@ -72,13 +75,7 @@ class PassageView extends StatelessWidget {
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           if (local != lang)
-            Text(
-              t(
-                'Translation unavailable · Arabic original',
-                'പരിഭാഷ ലഭ്യമല്ല · അറബി മൂലം',
-                'النص العربي',
-              ),
-            ),
+            Text(strings.readerTranslationUnavailableArabicOriginal),
           block(p.text(2), 2),
           if (local != 2) ...[const Divider(), block(p.text(local), local)],
           if (!p.quran)
@@ -90,18 +87,12 @@ class PassageView extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: () => ask!(p),
                   icon: const Icon(Icons.auto_awesome, size: 17),
-                  label: Text(
-                    t(
-                      'Ask about this',
-                      'ഇതിനെക്കുറിച്ച് ചോദിക്കൂ',
-                      'اسأل عن النص',
-                    ),
-                  ),
+                  label: Text(strings.readerAskAboutThis),
                 ),
               TextButton.icon(
                 onPressed: () => speak(p.text(local), local),
                 icon: const Icon(Icons.volume_up_outlined),
-                label: Text(t('Listen', 'കേൾക്കുക', 'استمع')),
+                label: Text(strings.coachListen),
               ),
               TextButton.icon(
                 onPressed: () async {
@@ -205,7 +196,7 @@ class _ReaderState extends State<Reader> {
   Widget build(BuildContext context) {
     final s = widget.chapter;
     return Directionality(
-      textDirection: widget.lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: Directionality.of(context),
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -224,7 +215,11 @@ class _ReaderState extends State<Reader> {
           future: results,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Center(child: Text(snapshot.error.toString()));
+              return Center(
+                child: Text(
+                  interfaceStrings(context, widget.lang).libraryUnavailable,
+                ),
+              );
             }
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -298,13 +293,9 @@ class _SavePassageState extends State<_SavePassage> {
       return TextButton.icon(
         icon: Icon(saved ? Icons.bookmark : Icons.bookmark_outline),
         label: Text(
-          (saved
-              ? ['Saved', 'സൂക്ഷിച്ചു', 'محفوظ']
-              : [
-                  'Save to library',
-                  'സൂക്ഷിക്കുക',
-                  'حفظ في المكتبة',
-                ])[widget.lang],
+          saved
+              ? interfaceStrings(context, widget.lang).studySaved
+              : interfaceStrings(context, widget.lang).studySaveToLibrary,
         ),
         onPressed: () async {
           final list = store.getStringList(key) ?? [];

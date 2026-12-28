@@ -238,6 +238,70 @@ void main() {
       expect(guided.current, (1, 0));
     },
   );
+  test(
+    'Near-identical words wait for consecutive context before scrolling',
+    () {
+      final cursor = RecitationFlow(
+        [
+          [
+            'XXXXXXXXXXXX',
+            [12],
+          ],
+          [
+            'abcdefghijKLMNOPQR',
+            [10, 18],
+          ],
+          [
+            'abcdefghiZKLMNOPQRstuvwxyz',
+            [10, 18, 26],
+          ],
+        ],
+        (1, 0),
+      );
+      List<FlowPoint> visible() => [
+        (1, 0),
+        (2, 0),
+        (2, 1),
+        (3, 0),
+        (3, 1),
+        (3, 2),
+      ];
+      for (final fragment in ['abcdefghiZ', 'abcdefghiZKLMNOPQR']) {
+        cursor.accept(phones(fragment), sliding: true, visibleWords: visible);
+        expect(cursor.changed, false);
+        expect(cursor.current, (1, 0));
+        expect(cursor.scores, isEmpty);
+      }
+      cursor.accept(
+        phones('abcdefghiZKLMNOPQRstuvwxyz'),
+        sliding: true,
+        visibleWords: visible,
+      );
+      expect(cursor.current, (3, 2));
+      expect(cursor.scores.keys, [(3, 0), (3, 1), (3, 2)]);
+    },
+  );
+  test('A shared first word waits for a distinguishing second word', () {
+    final cursor = RecitationFlow(
+      [
+        [
+          'XXXXXXXXXXXXabcdefghijKLMNOPQRabcdefghijstuvwxyz',
+          [12, 22, 30, 40, 48],
+        ],
+      ],
+      (1, 0),
+    );
+    List<FlowPoint> visible() => [for (int w = 0; w < 5; w++) (1, w)];
+    cursor.accept(phones('abcdefghij'), sliding: true, visibleWords: visible);
+    expect(cursor.current, (1, 0));
+    cursor.accept(
+      phones('abcdefghijstuvwxyz'),
+      sliding: true,
+      visibleWords: visible,
+    );
+    expect(cursor.current, (1, 4));
+    expect(cursor.scores.keys, [(1, 3), (1, 4)]);
+  });
   test('All six score bands include the intended endpoints', () {
     for (final band in MatchBand.values.indexed) {
       final first = [96, 85, 60, 45, 20, 0][band.$1];

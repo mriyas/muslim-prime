@@ -4,7 +4,6 @@ import android.app.*
 import android.appwidget.AppWidgetManager
 import android.content.*
 import android.media.AudioAttributes
-import android.net.Uri
 import android.os.*
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -12,23 +11,31 @@ import org.json.JSONObject
 
 class PrayerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        refresh(context, intent.getLongExtra("at", 0))
+        val restoring = intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_BOOT_COMPLETED ||
+            intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        refresh(context, intent.getLongExtra("at", 0), restoring)
     }
 
     companion object {
         fun exact(c: Context) = Build.VERSION.SDK_INT < 31 ||
             c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
 
-        fun refresh(c: Context, due: Long = 0) {
-            val prefs = c.getSharedPreferences("daily", 0)
+        fun refresh(c: Context, due: Long = 0, restoring: Boolean = false) {
+            val prefs = AdhanAudio.preferences(c)
             val events = JSONArray(prefs.getString("events","[]"))
             val now = System.currentTimeMillis()
+            // Boot broadcasts can arrive after an alarm fell due. Apply the
+            // normal grace period only to the alarm we actually scheduled.
+            val pendingTime = if (restoring) prefs.getLong("nextAlarm", 0) else due
             var next: JSONObject? = null
             var alarm = 0L
             for (i in 0 until events.length()) {
                 val event = events.getJSONObject(i)
                 val time = event.getLong("at")
-                if (time == due && event.getBoolean("alert") && now - due in 0..599999) {
+                if (time == pendingTime && event.getBoolean("alert") && now - time in 0..599999 &&
+                    time != prefs.getLong("lastAlert", 0)) {
+                    prefs.edit().putLong("lastAlert", time).apply()
                     notifyPrayer(c, event, prefs.getBoolean("sound",true))
                 }
                 if (time <= now) continue
@@ -37,7 +44,8 @@ class PrayerReceiver : BroadcastReceiver() {
             }
             val manager = AppWidgetManager.getInstance(c)
             val component = ComponentName(c, PrayerReceiver::class.java)
-            if (manager.getAppWidgetIds(component).isNotEmpty()) {
+            if (c.getSystemService(UserManager::class.java).isUserUnlocked &&
+                manager.getAppWidgetIds(component).isNotEmpty()) {
                 val view = RemoteViews(c.packageName, R.layout.prayer)
                 view.setOnClickPendingIntent(R.id.panel, open(c))
                 view.setTextViewText(R.id.prayer, next?.getString("title") ?: prefs.getString("openPrime", "Open Muslim Prime"))
@@ -51,6 +59,7 @@ class PrayerReceiver : BroadcastReceiver() {
                 manager.updateAppWidget(component,view)
             }
             val service = c.getSystemService(AlarmManager::class.java)
+            prefs.edit().putLong("nextAlarm", alarm).apply()
             val pending = PendingIntent.getBroadcast(c,0,
                 Intent(c,PrayerReceiver::class.java).putExtra("at",alarm),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -71,25 +80,58 @@ class PrayerReceiver : BroadcastReceiver() {
         @Suppress("DEPRECATION","MissingPermission")
         private fun notifyPrayer(c: Context, event: JSONObject, sound: Boolean) {
             val nm = c.getSystemService(NotificationManager::class.java)
+            if (!nm.areNotificationsEnabled()) return
             val adhan = sound && !event.getBoolean("early")
-            val id = if (adhan) "adhan" else "reminders"
-            val uri = Uri.parse("android.resource://"+c.packageName+"/raw/adhan")
+            val uri = AdhanAudio.uri(c)
+            if (adhan) {
+                // URI grants are transient. Renew them even after a reboot.
+                c.grantUriPermission("com.android.systemui", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             val builder = if (Build.VERSION.SDK_INT >= 26) {
-                val prefs = c.getSharedPreferences("daily", 0)
+                val prefs = AdhanAudio.preferences(c)
                 val label = if (adhan) prefs.getString("adhanLabel", "Adhan")
                     else prefs.getString("remindersLabel", "Prayer reminders")
-                val channel = NotificationChannel(id, label ?: "Muslim Prime",
-                    NotificationManager.IMPORTANCE_HIGH)
-                if (adhan) channel.setSound(uri,AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
-                nm.createNotificationChannel(channel)
+                // Android persists channel sounds. Migrate the obsolete resource
+                // channel once, retaining a user's muted, blocked or custom tone.
+                val old = if (adhan) nm.getNotificationChannel("adhan") else null
+                val migrate = old != null && old.importance != NotificationManager.IMPORTANCE_NONE &&
+                    old.sound?.scheme == ContentResolver.SCHEME_ANDROID_RESOURCE &&
+                    old.sound?.authority == c.packageName
+                val id = when {
+                    !adhan -> "reminders"
+                    old != null && !migrate -> old.id
+                    else -> "prayer_adhan"
+                }
+                if (old == null || migrate) {
+                    val channel = NotificationChannel(id, label ?: "Muslim Prime",
+                        old?.importance ?: NotificationManager.IMPORTANCE_HIGH)
+                    if (adhan) channel.setSound(uri, AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                    if (old != null) {
+                        channel.vibrationPattern = old.vibrationPattern
+                        channel.enableVibration(old.shouldVibrate())
+                        channel.enableLights(old.shouldShowLights())
+                        channel.lightColor = old.lightColor
+                        channel.lockscreenVisibility = old.lockscreenVisibility
+                        channel.setShowBadge(old.canShowBadge())
+                    }
+                    nm.createNotificationChannel(channel)
+                    if (migrate) nm.deleteNotificationChannel("adhan")
+                }
+                if (nm.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE) return
                 Notification.Builder(c,id)
             } else Notification.Builder(c).apply {
                 if (adhan) setSound(uri) else setDefaults(Notification.DEFAULT_SOUND)
             }
-            nm.notify(71,builder.setContentTitle(event.getString("title"))
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentText("Muslim Prime").setAutoCancel(true).setContentIntent(open(c)).build())
+            // Identify an explicitly scheduled prayer alarm to Android's
+            // notification cooldown policy. Keep the notification audio
+            // stream, channel settings and system silent mode in control.
+            if (adhan) builder.setCategory(Notification.CATEGORY_ALARM)
+            try {
+                nm.notify(71,builder.setContentTitle(event.getString("title"))
+                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentText("Muslim Prime").setAutoCancel(true).setContentIntent(open(c)).build())
+            } catch (_: SecurityException) { /* Permission revoked during delivery. */ }
         }
     }
 }

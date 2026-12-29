@@ -24,11 +24,7 @@ class MainActivity : FlutterActivity() {
         else super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private var preview: android.media.MediaPlayer? = null
-    private fun stopPreview() {
-        preview?.release()
-        preview = null
-    }
+    private val adhanWorker = Executors.newSingleThreadExecutor()
     private var alerts: MethodChannel.Result? = null
     private var recitation: RecitationEngine? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -88,17 +84,22 @@ class MainActivity : FlutterActivity() {
                     if (call.arguments == true || call.arguments == "repeat") window.addFlags(flag) else window.clearFlags(flag)
                     result.success(null)
                 }
-                "preview" -> {
-                    stopPreview()
-                    if (call.arguments == true) {
-                        preview = android.media.MediaPlayer.create(this, R.raw.adhan)
-                        preview?.setOnCompletionListener { stopPreview() }
-                        preview?.start()
+                "adhanLibrary", "inspectAdhan", "verifyAdhan", "selectAdhan" -> adhanWorker.execute {
+                    try {
+                        val value = when (call.method) {
+                            "adhanLibrary" -> AdhanAudio.library(this)
+                            "inspectAdhan" -> AdhanAudio.inspect(this, call.argument<Int>("id")!!,
+                                call.argument<Int>("seconds")!!)
+                            "verifyAdhan" -> AdhanAudio.verified(this, call.arguments as String) != null
+                            else -> AdhanAudio.select(this, call.arguments as String?)
+                        }
+                        runOnUiThread { result.success(value) }
+                    } catch (_: Exception) {
+                        runOnUiThread { result.error("adhan", null, null) }
                     }
-                    result.success(preview != null)
                 }
                 "sync" -> {
-                    getSharedPreferences("daily",0).edit().putString("events",call.argument<String>("events"))
+                    AdhanAudio.preferences(this).edit().putString("events",call.argument<String>("events"))
                         .putString("openPrime", call.argument<String>("openPrime"))
                         .putString("adhanLabel", call.argument<String>("adhanLabel"))
                         .putString("remindersLabel", call.argument<String>("remindersLabel"))
@@ -379,8 +380,9 @@ class MainActivity : FlutterActivity() {
             permission = null
         }
     }
-    override fun onPause() { listening = false; stopPreview(); stopAudio(); super.onPause() }
+    override fun onPause() { listening = false; stopAudio(); super.onPause() }
     override fun onDestroy() {
+        adhanWorker.shutdown()
         stories.cancel()
         listening=false
         phoneWorker.execute { recitation?.close() }

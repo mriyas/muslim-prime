@@ -19,8 +19,12 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/label_paths" />
         </provider>
-        <receiver android:name=".PrayerReceiver" android:exported="false">
+        <provider android:name=".AdhanProvider" android:authorities="${applicationId}.adhan"
+            android:directBootAware="true" android:exported="false"
+            android:grantUriPermissions="true" />
+        <receiver android:name=".PrayerReceiver" android:exported="false" android:directBootAware="true">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIME_SET"/>

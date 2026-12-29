@@ -12,6 +12,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'adhan_sound.dart';
 import 'app_language.dart';
 import 'arabic_font.dart';
 import 'coach.dart';
@@ -798,31 +799,6 @@ class _DailyState extends State<Daily> {
       supportCard(),
     ],
   );
-  Future<void> preview() async {
-    if (await bridge.invokeMethod<bool>('preview', true) != true || !mounted) {
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(strings.adhanPreview),
-        content: const SingleChildScrollView(
-          child: SelectableText(
-            'Azan.ogg · Andrewler (2022)\nWikimedia Commons · CC BY-SA 4.0\nhttps://commons.wikimedia.org/wiki/File:Azan.ogg\nhttps://creativecommons.org/licenses/by-sa/4.0/',
-          ),
-        ),
-        actions: [
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(c),
-            icon: const Icon(Icons.stop),
-            label: Text(strings.stop),
-          ),
-        ],
-      ),
-    );
-    await bridge.invokeMethod<bool>('preview', false);
-  }
-
   void select(int i) {
     if (widget.recording) return;
     FocusScope.of(context).unfocus();
@@ -1004,20 +980,30 @@ class _DailyState extends State<Daily> {
           growthLink(),
           gap,
           if (Platform.isAndroid) ...[
-            SwitchListTile(
-              secondary: IconButton(
-                tooltip: strings.preview,
-                icon: const Icon(Icons.play_circle_outline),
-                onPressed: preview,
-              ),
+            ListTile(
+              leading: const Icon(Icons.graphic_eq_rounded),
               title: Text(strings.adhanSound),
               subtitle: Text(strings.dailyOffUsesYourNotificationTone),
-              value: sound,
-              onChanged: (v) {
-                setState(() => sound = v);
-                prefs?.setBool('sound', v);
-                sync();
+              onTap: () {
+                widget.stop();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AdhanSound()),
+                );
               },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Switch(
+                    value: sound,
+                    onChanged: (v) {
+                      setState(() => sound = v);
+                      prefs?.setBool('sound', v);
+                      sync();
+                    },
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
             ),
             ListTile(
               title: Text(strings.earlyReminder),

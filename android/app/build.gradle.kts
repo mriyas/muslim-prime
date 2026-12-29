@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    androidResources { noCompress += listOf("webp", "png") }
+    androidResources { noCompress += listOf("webp", "png", "mp3") }
     namespace = "app.muslimprime.study"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion

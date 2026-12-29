@@ -1,10 +1,15 @@
 package app.muslimprime.study
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -25,6 +30,31 @@ class MainActivity : FlutterActivity() {
     }
 
     private val adhanWorker = Executors.newSingleThreadExecutor()
+    private fun openAlertSettings(exact: Boolean): Boolean {
+        val app = Uri.parse("package:$packageName")
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+        val target = when {
+            exact && Build.VERSION.SDK_INT >= 31 ->
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app)
+            !exact && Build.VERSION.SDK_INT >= 26 ->
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            else -> details
+        }
+        // Some manufacturers omit the app-specific settings activity.
+        for (intent in listOf(target, details, Intent(Settings.ACTION_SETTINGS))) {
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
+            }
+        }
+        return false
+    }
+
     private var alerts: MethodChannel.Result? = null
     private var recitation: RecitationEngine? = null
     private val worker = Executors.newSingleThreadExecutor()
@@ -102,18 +132,16 @@ class MainActivity : FlutterActivity() {
                     AdhanAudio.preferences(this).edit().putString("events",call.argument<String>("events"))
                         .putString("openPrime", call.argument<String>("openPrime"))
                         .putString("adhanLabel", call.argument<String>("adhanLabel"))
+                        .putString("stopLabel", call.argument<String>("stopLabel"))
                         .putString("remindersLabel", call.argument<String>("remindersLabel"))
                         .putBoolean("sound",call.argument<Boolean>("sound") == true).apply()
                     PrayerReceiver.refresh(this)
                     result.success(PrayerReceiver.exact(this))
                 }
-                "exact" -> {
-                    if (android.os.Build.VERSION.SDK_INT >= 31) {
-                        startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                            android.net.Uri.parse("package:$packageName")))
-                    }
-                    result.success(null)
-                }
+                "exact", "notificationSettings" -> result.success(openAlertSettings(call.method == "exact"))
+                "alarmStatus" -> result.success(PrayerReceiver.status(this))
+                "testAdhan" -> result.success(PrayerReceiver.testAdhan(this, call.arguments as String))
+                "stopTestAdhan" -> result.success(PrayerReceiver.stopTest(this))
                 "enable" -> {
                     if (android.os.Build.VERSION.SDK_INT >= 33 &&
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

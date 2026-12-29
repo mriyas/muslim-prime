@@ -40,6 +40,7 @@ import 'stickers.dart';
 import 'verse_story.dart';
 import 'voice.dart' show speech;
 
+part 'alarm_guide.dart';
 part 'devotions.dart';
 part 'fiqh.dart';
 part 'growth.dart';
@@ -295,6 +296,7 @@ class _DailyState extends State<Daily> {
         'sound': sound,
         'openPrime': strings.openPrime,
         'adhanLabel': strings.notificationAdhan,
+        'stopLabel': strings.stopAudio,
         'remindersLabel': strings.prayerReminders,
       });
       if (mounted && value != precise) setState(() => precise = value ?? false);
@@ -873,14 +875,20 @@ class _DailyState extends State<Daily> {
     );
   }
 
-  Widget timetable() {
-    List<DateTime>? times;
+  List<DateTime>? get prayerTimes {
     try {
-      times = schedule?.times(now);
-    } catch (_) {}
+      return schedule?.times(now);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget timetable() {
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final times = prayerTimes;
     final next = times == null
         ? null
-        : obligations.where((i) => times![i].isAfter(now)).firstOrNull;
+        : obligations.where((i) => times[i].isAfter(now)).firstOrNull;
     const icons = [
       Icons.wb_twilight,
       Icons.wb_sunny_outlined,
@@ -919,6 +927,24 @@ class _DailyState extends State<Daily> {
           ),
         ),
         gap,
+        if (android) ...[
+          panel(
+            ListTile(
+              leading: const Icon(Icons.alarm_rounded, color: pine),
+              title: Text(
+                strings.alarmGuide,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                '${strings.alarmExact} · ${strings.alarmNotifications}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => page(strings.alarmGuide, (_) => _AlarmGuide(this)),
+            ),
+            color: const Color(0xffe2f3eb),
+          ),
+          gap,
+        ],
         if (times == null)
           FilledButton(
             onPressed: configure,
@@ -956,19 +982,10 @@ class _DailyState extends State<Daily> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(clockTime(times[i]), style: titleStyle),
-                        if (i == 1 || !Platform.isAndroid)
+                        if (i == 1 || !android)
                           const SizedBox(width: 48)
                         else
-                          IconButton(
-                            tooltip: strings.dailyToggleReminder,
-                            onPressed: () => toggle(i),
-                            icon: Icon(
-                              mask & (1 << i) == 0
-                                  ? Icons.notifications_none
-                                  : Icons.notifications_active,
-                              color: pine,
-                            ),
-                          ),
+                          prayerBell(i),
                       ],
                     ),
                   ),
@@ -978,32 +995,8 @@ class _DailyState extends State<Daily> {
           gap,
           growthLink(),
           gap,
-          if (Platform.isAndroid) ...[
-            ListTile(
-              leading: const Icon(Icons.graphic_eq_rounded),
-              title: Text(strings.adhanSound),
-              subtitle: Text(strings.dailyOffUsesYourNotificationTone),
-              onTap: () {
-                widget.stop();
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AdhanSound()),
-                );
-              },
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Switch(
-                    value: sound,
-                    onChanged: (v) {
-                      setState(() => sound = v);
-                      prefs?.setBool('sound', v);
-                      sync();
-                    },
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
+          if (android) ...[
+            adhanSoundTile(),
             ListTile(
               title: Text(strings.earlyReminder),
               trailing: DropdownButton<int>(
@@ -1043,6 +1036,55 @@ class _DailyState extends State<Daily> {
     );
   }
 
+  Widget prayerBell(int i, {VoidCallback? changed}) {
+    final enabled = mask & (1 << i) != 0;
+    return Semantics(
+      toggled: enabled,
+      label: strings.prayerLabels[i],
+      child: IconButton(
+        tooltip: strings.dailyToggleReminder,
+        onPressed: () async {
+          await toggle(i);
+          changed?.call();
+        },
+        icon: Icon(
+          enabled ? Icons.notifications_active : Icons.notifications_none,
+          color: pine,
+        ),
+      ),
+    );
+  }
+
+  Widget adhanSoundTile({VoidCallback? changed}) => ListTile(
+    contentPadding: changed == null ? null : EdgeInsets.zero,
+    leading: changed == null ? const Icon(Icons.graphic_eq_rounded) : null,
+    title: Text(strings.adhanSound),
+    subtitle: changed == null
+        ? Text(strings.dailyOffUsesYourNotificationTone)
+        : null,
+    onTap: () async {
+      widget.stop();
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const AdhanSound()));
+      changed?.call();
+    },
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Switch(
+          value: sound,
+          onChanged: (v) async {
+            setState(() => sound = v);
+            prefs?.setBool('sound', v);
+            await sync();
+            changed?.call();
+          },
+        ),
+        const Icon(Icons.chevron_right),
+      ],
+    ),
+  );
+
   Future<void> toggle(int i) async {
     if (mask & (1 << i) == 0 &&
         await bridge.invokeMethod<bool>('enable') != true) {
@@ -1054,7 +1096,7 @@ class _DailyState extends State<Daily> {
     if (!mounted) return;
     setState(() => mask ^= 1 << i);
     prefs?.setInt('alerts', mask);
-    sync();
+    await sync();
   }
 
   Future<void> configure() async {

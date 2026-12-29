@@ -18,8 +18,52 @@ class PrayerReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        const val PRAYER_ID = 71
+        private const val TEST_ID = 72
+        private const val TEST_MS = 8000L
+
         fun exact(c: Context) = Build.VERSION.SDK_INT < 31 ||
             c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+        fun status(c: Context): Map<String, Any> {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            val status = mutableMapOf<String, Any>(
+                "exact" to exact(c),
+                "needsExactAccess" to (Build.VERSION.SDK_INT >= 31),
+                "notifications" to nm.areNotificationsEnabled()
+            )
+            if (Build.VERSION.SDK_INT >= 26) {
+                val channel = nm.getNotificationChannel("adhan") ?: nm.getNotificationChannel("prayer_adhan")
+                status["silentChannel"] = channel != null &&
+                    (channel.importance < NotificationManager.IMPORTANCE_DEFAULT || channel.sound == null)
+            }
+            // The next AlarmManager wakeup can be a widget update or an early
+            // reminder. Show the next enabled prayer from the saved schedule.
+            val prefs = AdhanAudio.preferences(c)
+            val now = System.currentTimeMillis()
+            val events = JSONArray(prefs.getString("events", "[]"))
+            for (i in 0 until events.length()) {
+                val event = events.getJSONObject(i)
+                val at = event.getLong("at")
+                if (at > now && event.getBoolean("alert") && !event.getBoolean("early")) {
+                    status["nextAt"] = at
+                    status["nextTitle"] = event.getString("title")
+                    break
+                }
+            }
+            return status
+        }
+
+        // The short sound check never starts full-length playback.
+        fun testAdhan(c: Context, title: String): Boolean {
+            if (!AdhanAudio.preferences(c).getBoolean("sound", true)) return false
+            return post(c, title, adhan = true, test = true)
+        }
+
+        fun stopTest(c: Context): Boolean {
+            c.getSystemService(NotificationManager::class.java).cancel(TEST_ID)
+            return true
+        }
 
         fun refresh(c: Context, due: Long = 0, restoring: Boolean = false) {
             val prefs = AdhanAudio.preferences(c)
@@ -36,7 +80,9 @@ class PrayerReceiver : BroadcastReceiver() {
                 if (time == pendingTime && event.getBoolean("alert") && now - time in 0..599999 &&
                     time != prefs.getLong("lastAlert", 0)) {
                     prefs.edit().putLong("lastAlert", time).apply()
-                    notifyPrayer(c, event, prefs.getBoolean("sound",true))
+                    post(c, event.getString("title"),
+                        adhan = prefs.getBoolean("sound", true) && !event.getBoolean("early"),
+                        scheduled = !restoring)
                 }
                 if (time <= now) continue
                 if (alarm == 0L && event.getBoolean("alert")) alarm = time
@@ -74,20 +120,16 @@ class PrayerReceiver : BroadcastReceiver() {
             service.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,alarm,pending)
         }
 
-        private fun open(c:Context) = PendingIntent.getActivity(c,0,
+        fun open(c:Context) = PendingIntent.getActivity(c,0,
             Intent(c, MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
 
         @Suppress("DEPRECATION","MissingPermission")
-        private fun notifyPrayer(c: Context, event: JSONObject, sound: Boolean) {
+        fun post(c: Context, title: String, adhan: Boolean, test: Boolean = false,
+                 scheduled: Boolean = false): Boolean {
             val nm = c.getSystemService(NotificationManager::class.java)
-            if (!nm.areNotificationsEnabled()) return
-            val adhan = sound && !event.getBoolean("early")
+            if (!nm.areNotificationsEnabled()) return false
             val uri = AdhanAudio.uri(c)
-            if (adhan) {
-                // URI grants are transient. Renew them even after a reboot.
-                c.grantUriPermission("com.android.systemui", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
+            val channelId = if (Build.VERSION.SDK_INT >= 26) {
                 val prefs = AdhanAudio.preferences(c)
                 val label = if (adhan) prefs.getString("adhanLabel", "Adhan")
                     else prefs.getString("remindersLabel", "Prayer reminders")
@@ -118,20 +160,34 @@ class PrayerReceiver : BroadcastReceiver() {
                     nm.createNotificationChannel(channel)
                     if (migrate) nm.deleteNotificationChannel("adhan")
                 }
-                if (nm.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE) return
-                Notification.Builder(c,id)
-            } else Notification.Builder(c).apply {
+                if (nm.getNotificationChannel(id)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+                id
+            } else "prayer_adhan"
+            // Boot catch-up, early reminders and the guide's test stay with
+            // Android. A scheduled Adhan owns its player until completion.
+            if (scheduled && adhan && AdhanPlayback.start(c, title, channelId)) return true
+            if (adhan) {
+                // SystemUI needs access only when Android plays the tone.
+                c.grantUriPermission("com.android.systemui", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, channelId)
+            else Notification.Builder(c).apply {
                 if (adhan) setSound(uri) else setDefaults(Notification.DEFAULT_SOUND)
             }
             // Identify an explicitly scheduled prayer alarm to Android's
             // notification cooldown policy. Keep the notification audio
             // stream, channel settings and system silent mode in control.
             if (adhan) builder.setCategory(Notification.CATEGORY_ALARM)
+            if (test && Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(TEST_MS)
             try {
-                nm.notify(71,builder.setContentTitle(event.getString("title"))
+                nm.notify(if (test) TEST_ID else PRAYER_ID, builder.setContentTitle(title)
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentText("Muslim Prime").setAutoCancel(true).setContentIntent(open(c)).build())
-            } catch (_: SecurityException) { /* Permission revoked during delivery. */ }
+                if (test && Build.VERSION.SDK_INT < 26) {
+                    Handler(Looper.getMainLooper()).postDelayed({ nm.cancel(TEST_ID) }, TEST_MS)
+                }
+                return true
+            } catch (_: SecurityException) { return false }
         }
     }
 }

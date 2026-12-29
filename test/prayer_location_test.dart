@@ -192,7 +192,7 @@ void main() {
   });
 
   testWidgets(
-    'Previously local coordinates need opt-in and failed lookups can retry',
+    'Saved coordinates default to place names and failed lookups can retry',
     (tester) async {
       SharedPreferences.setMockInitialValues({'lat': 25.2, 'lon': 55.27});
       var calls = 0;
@@ -201,9 +201,10 @@ void main() {
         _Geocoder((_, _) async => ++calls == 1 ? null : 'Dubai'),
       );
       await tap(tester, 'Prayers');
+      expect(calls, 1);
       await tap(tester, '25.200°, 55.270°');
-      expect(calls, 0);
-      await tap(tester, 'Show place name');
+      final toggle = find.widgetWithText(SwitchListTile, 'Show place name');
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
       expect(find.text('25.200°, 55.270°'), findsOneWidget);
       await tap(tester, 'Retry place lookup');
       expect(find.text('Dubai'), findsOneWidget);
@@ -218,6 +219,31 @@ void main() {
       expect(calls, 2);
     },
   );
+
+  testWidgets('A saved off choice prevents place lookups after restart', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'lat': 25.2,
+      'lon': 55.27,
+      'showPlaceName': false,
+    });
+    var calls = 0;
+    await openApp(
+      tester,
+      _Geocoder((_, _) async {
+        calls++;
+        return 'Dubai';
+      }),
+    );
+    await tap(tester, 'Prayers');
+    await tap(tester, '25.200°, 55.270°');
+    final toggle = find.widgetWithText(SwitchListTile, 'Show place name');
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tap(tester, 'Save');
+    expect(find.text('25.200°, 55.270°'), findsOneWidget);
+    expect(calls, 0);
+  });
 
   testWidgets(
     'Changing language refreshes the saved name and supports Arabic settings',

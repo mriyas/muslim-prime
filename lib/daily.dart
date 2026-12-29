@@ -249,8 +249,7 @@ class _DailyState extends State<Daily> {
       prefs = p;
       if (p.containsKey('lat') && p.containsKey('lon')) {
         point = Coordinates(p.getDouble('lat')!, p.getDouble('lon')!);
-        // Previously saved coordinates were for on-device calculations only.
-        showPlaceName = p.getBool('showPlaceName') ?? false;
+        showPlaceName = p.getBool('showPlaceName') ?? true;
       }
       method = p.getString('method') ?? method;
       hanafi = p.getBool('hanafi') ?? false;

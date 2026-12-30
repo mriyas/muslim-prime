@@ -24,6 +24,7 @@ import 'corpus.dart';
 import 'divine_names.dart';
 import 'dua_catalog.dart';
 import 'giving.dart';
+import 'hadith.dart';
 import 'history.dart';
 import 'journey_data.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -38,6 +39,7 @@ import 'prayers.dart';
 import 'prophet_catalog.dart';
 import 'prophets.dart';
 import 'quran_data.dart' show surahStarts, surahTitles;
+import 'quran_topics.dart';
 import 'reader.dart';
 import 'recitation.dart' show khatamRead, Recitations, surah, ayah, reference;
 import 'sky.dart';
@@ -345,14 +347,25 @@ class _DailyState extends State<Daily> {
 
   void message(String s) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
-  Future<void> page(String name, WidgetBuilder body) async {
+
+  Future<Passage> readVerse(int id) async {
+    final library = widget.corpus ?? await widget.libraryReady;
+    if (library == null) throw StateError('Library unavailable');
+    return (await library.ref(surah(id), ayah(id))).single;
+  }
+
+  Future<void> page(
+    String name,
+    WidgetBuilder body, {
+    TextStyle style = titleStyle,
+  }) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
         builder: (c) => Directionality(
           textDirection: dir,
           child: Scaffold(
-            appBar: AppBar(title: Text(name, style: titleStyle)),
+            appBar: AppBar(title: Text(name, style: style)),
             body: SafeArea(
               child: Center(
                 child: ConstrainedBox(
@@ -724,6 +737,57 @@ class _DailyState extends State<Daily> {
                 horizontal: 18,
                 vertical: 9,
               ),
+              leading: const CircleAvatar(
+                backgroundColor: gold,
+                foregroundColor: pine,
+                child: Icon(Icons.menu_book_rounded),
+              ),
+              title: Text(strings.quranTopics, style: titleStyle),
+              subtitle: Text(
+                strings.topicsIntro,
+                style: const TextStyle(color: muted),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: pine),
+            ),
+            color: const Color(0xfffff4de),
+            tap: () => page(
+              strings.quranTopics,
+              (_) => QuranTopics(
+                language: selectedLanguage,
+                voice: prefs?.getInt('q.voice') ?? 0,
+                readVerse: readVerse,
+              ),
+            ),
+          ),
+          gap,
+          panel(
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 9,
+              ),
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xffd7d2f0),
+                foregroundColor: Color(0xff544881),
+                child: Icon(Icons.library_books_outlined),
+              ),
+              title: Text(strings.hadithProphet, style: hadithTitleStyle),
+              subtitle: Text(
+                strings.hadithIntro,
+                style: const TextStyle(color: muted),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: pine),
+            ),
+            color: const Color(0xffeeecfa),
+            tap: openHadith,
+          ),
+          gap,
+          panel(
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 9,
+              ),
               leading: Image.asset('assets/stickers/mp_names_1.png', width: 48),
               title: Text(strings.namesOfAllah, style: titleStyle),
               subtitle: Text(
@@ -738,11 +802,7 @@ class _DailyState extends State<Daily> {
               (_) => NamesLibrary(
                 language: selectedLanguage,
                 voice: prefs?.getInt('q.voice') ?? 0,
-                readVerse: (id) async {
-                  final library = widget.corpus ?? await widget.libraryReady;
-                  if (library == null) throw StateError('Library unavailable');
-                  return (await library.ref(surah(id), ayah(id))).single;
-                },
+                readVerse: readVerse,
               ),
             ),
           ),
@@ -880,16 +940,28 @@ class _DailyState extends State<Daily> {
       supportCard(),
     ],
   );
+  void openHadith() => page(
+    strings.hadithProphet,
+    (_) => HadithLibrary(
+      language: selectedLanguage,
+      external: external,
+      study: widget.corpus == null ? null : widget.hadith,
+    ),
+    style: hadithTitleStyle,
+  );
+
   void select(int i) {
     if (widget.recording) return;
     FocusScope.of(context).unfocus();
     widget.stop();
-    if (i > 2) {
+    if (i == 4) {
+      openHadith();
+    } else if (i == 3) {
       if (widget.corpus == null) {
         message(strings.libraryUnavailable);
         return;
       }
-      (i == 3 ? widget.quran : widget.hadith)();
+      widget.quran();
     } else {
       setState(() => tab = i);
     }

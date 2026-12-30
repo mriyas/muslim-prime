@@ -3,14 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'app_language.dart';
-
-/// The first entry is the Quran ID. Positions include any opening basmalah
-/// present in the bundled study text. The Arabic itself is never rewritten.
-class NameVerse {
-  NameVerse(List<int> row) : id = row.first, words = row.skip(1).toSet();
-  final int id;
-  final Set<int> words;
-}
+import 'corpus.dart' show VerseLink;
 
 class DivineName {
   DivineName(this.number, Map<String, dynamic> data)
@@ -19,14 +12,14 @@ class DivineName {
       meanings = [data['en'], data['ml'], data['ar']],
       related = data['related'],
       verses = [
-        for (final row in data['verses']) NameVerse(List<int>.from(row)),
+        for (final row in data['verses']) VerseLink(List<int>.from(row)),
       ];
 
   final int number;
   final String arabic, latin;
   final List<String> meanings;
   final bool related;
-  final List<NameVerse> verses;
+  final List<VerseLink> verses;
   String get audio => 'assets/names/$number.mp3';
   String meaning(AppLanguage language) => meanings[language.contentIndex];
 

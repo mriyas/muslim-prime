@@ -37,6 +37,17 @@ String savedReadingFont(SharedPreferences prefs) {
 }
 
 List<TextSpan> readingSpans(String family, String text) {
+  // In QPC Hafs the Arabic comma slot contains an ornamental mark. Prose
+  // such as hadith needs an ordinary comma while retaining the reader font.
+  if (family == 'QPCHafs' && text.contains('،')) {
+    return [
+      for (final (i, phrase) in text.split('،').indexed) ...[
+        if (i > 0)
+          const TextSpan(text: '،', style: TextStyle(fontFamily: 'NotoNaskh')),
+        ...readingSpans(family, phrase),
+      ],
+    ];
+  }
   if (readingFont(family, text) == family) return [TextSpan(text: text)];
   return [
     for (final token in RegExp(r'\s+|\S+\s*').allMatches(text))

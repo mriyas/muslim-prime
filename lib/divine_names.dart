@@ -4,15 +4,14 @@ import 'package:just_audio/just_audio.dart';
 import 'package:line_icons/line_icons.dart';
 
 import 'app_language.dart';
-import 'arabic_font.dart';
 import 'corpus.dart';
 import 'daily.dart' show gap, gold, muted, titleStyle;
-import 'main.dart' show ink, pine;
+import 'main.dart' show pine;
 import 'name_catalog.dart';
 import 'ornament.dart';
-import 'quran_data.dart';
 import 'recitation.dart';
 import 'stickers.dart';
+import 'verse_card.dart';
 
 bool get _supportsStickers =>
     defaultTargetPlatform == TargetPlatform.android ||
@@ -527,7 +526,7 @@ class _NameDetailState extends State<_NameDetail> {
               itemBuilder: (context, i) {
                 if (i == 0) return Column(children: [banner(), verseHeading()]);
                 final link = name.verses[i - 1];
-                return _VerseCard(
+                return VerseCard(
                   link: link,
                   language: language,
                   read: widget.library.readVerse,
@@ -542,126 +541,6 @@ class _NameDetailState extends State<_NameDetail> {
               },
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _VerseCard extends StatefulWidget {
-  const _VerseCard({
-    required this.link,
-    required this.language,
-    required this.read,
-    required this.playback,
-  });
-  final NameVerse link;
-  final AppLanguage language;
-  final Future<Passage> Function(int) read;
-  final Widget playback;
-
-  @override
-  State<_VerseCard> createState() => _VerseCardState();
-}
-
-class _VerseCardState extends State<_VerseCard> {
-  late Future<Passage> verse = widget.read(widget.link.id);
-
-  @override
-  Widget build(BuildContext context) {
-    final id = widget.link.id;
-    final lang = widget.language.contentIndex;
-    final strings = widget.language.strings;
-    final chapter = surah(id) - 1;
-    final title = lang == 2
-        ? arabicNames.split(' ')[chapter]
-        : surahTitles[chapter];
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '$title · ${reference(id)}',
-                    style: const TextStyle(
-                      color: pine,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                ),
-                widget.playback,
-              ],
-            ),
-            const SizedBox(height: 8),
-            FutureBuilder(
-              future: verse,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return TextButton.icon(
-                    onPressed: () => setState(() => verse = widget.read(id)),
-                    icon: const Icon(Icons.refresh),
-                    label: Text(strings.shelvesLibraryUnavailableTryAgain),
-                  );
-                }
-                if (!snapshot.hasData) return const LinearProgressIndicator();
-                final passage = snapshot.requireData;
-                final translation = passage.text(lang);
-                final note = passage.note(lang);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ArabicPassage(
-                      passage.text(2),
-                      highlights: widget.link.words,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        height: 2,
-                        color: ink,
-                      ),
-                    ),
-                    if (lang != 2 && translation.isNotEmpty) ...[
-                      const Divider(height: 24),
-                      SelectableText(
-                        translation,
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          height: 1.6,
-                          color: ink,
-                        ),
-                      ),
-                    ],
-                    if (note.isNotEmpty)
-                      ExpansionTile(
-                        title: Text(strings.mainExplanation),
-                        tilePadding: EdgeInsets.zero,
-                        shape: const Border(),
-                        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (lang == 2)
-                            ArabicPassage(note)
-                          else
-                            SelectableText(
-                              note,
-                              textDirection: TextDirection.ltr,
-                              style: const TextStyle(fontSize: 16, height: 1.6),
-                            ),
-                        ],
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
         ),
       ),
     );

@@ -11,6 +11,14 @@ import 'model.dart';
 import 'study.dart';
 import 'voice.dart';
 
+/// One-based study ID and zero-based word positions in the unchanged Arabic
+/// text, including the opening basmalah when present.
+class VerseLink {
+  VerseLink(List<int> row) : id = row.first, words = row.skip(1).toSet();
+  final int id;
+  final Set<int> words;
+}
+
 class Passage {
   final Map<String, Object?> row;
   Passage(this.row);

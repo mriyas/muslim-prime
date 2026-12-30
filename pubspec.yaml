@@ -129,6 +129,8 @@ flutter:
   assets:
     - assets/
     - assets/names/
+    - assets/hadith/
+    - assets/topics/
     - assets/stickers/
     - assets/worship/
     - assets/stories/

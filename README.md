@@ -6,7 +6,7 @@ Flutter daily companion, study reader, offline search and voice app for Android 
 
 Today and Ask AI share an interface language preference. English, Malayalam, Arabic, Urdu, Tamil, Hindi, Telugu and Indonesian use bundled Flutter catalogs. Arabic and Urdu use right-to-left layouts. The five newest translations are machine-assisted drafts. Have native speakers and qualified reviewers check them before distribution, especially worship instructions, fiqh and study material.
 
-For the five new interfaces, study text, indexed searches, voice and offline AI use the English content setting. The original Quran and Hadith editions remain unchanged. Translated sample questions are mapped to the corresponding English search. Prayer reminders use the selected interface language. Citations, proper names, Arabic recitations, transliterations and licenses retain their source wording.
+For the five new interfaces, general study text, indexed searches, voice and offline AI use the English content setting. Quran Topics and Hadith of the Prophet have separate offline editions for all five. The original Quran and Hadith study editions remain unchanged. Translated sample questions are mapped to the corresponding English search. Prayer reminders use the selected interface language. Citations, proper names, Arabic recitations, transliterations and licenses retain their source wording.
 
 ### Adding a language
 
@@ -94,6 +94,45 @@ Use **50/50** once per round to remove two incorrect options. Tap a source after
 
 The format and some factual references draw on [Assabile’s daily quiz](https://www.assabile.com/quiz#jouer). Muslim Prime assembles its own localized questions on the device. It does not contact Assabile or send scores to a server. The short ayah pairs come from the bundled [Tanzil](https://tanzil.net/) text. Run `flutter test test/daily_challenge_test.dart` after updating the question pools or study database. New translations and religious study prompts should be reviewed before publication.
 
+## Quran Topics
+
+Open **Today → Quran Topics** and search by topic in any supported language or by a highlighted Arabic word. Swipe the group filters to narrow the list. Open a topic to read the Arabic and its meaning, play one ayah or choose **Listen to all**. The audio bar returns to the current verse. Both reciters use saved Quran recordings first and stream uncached verses from EveryAyah.
+
+The [Assabile topic index](https://www.assabile.com/quran/topics) supplies the groupings, 228 topics and 10 reading occasions. The 12,722 links include complete surahs for the occasions. Gold marks the words highlighted in the source when available. Some passages relate to a topic without naming it. **Assabile** opens the original page for additional context, including subtopics and hadith references. Searching and reading work offline.
+
+Arabic readers see Al-Muyassar. English and Malayalam use the existing study editions. The following [QuranEnc.com](https://quranenc.com/en/home) editions include the complete translation and footnotes for all 6,236 ayahs.
+
+- [Urdu, Muhammad Junagarhi](https://quranenc.com/en/browse/urdu_junagarhi) 1.1.3
+- [Tamil, Omar Sharif](https://quranenc.com/en/browse/tamil_omar) 1.0.4
+- [Hindi, Azizul Haq Al-Omari](https://quranenc.com/en/browse/hindi_omari) 1.1.5
+- [Telugu, Abdurrahim ibn Muhammad](https://quranenc.com/en/browse/telugu_muhammad) 1.0.9
+- [Indonesian, Ministry of Religious Affairs](https://quranenc.com/en/browse/indonesian_affairs) 1.0.1
+
+For updates, save the Assabile index in `.runtime/topics.html` and the public topic pages in `.runtime/topic-pages/<slug>.html`, with subsequent pages named `<slug>-2.html`, etc. Save the [QuranEnc catalogue](https://quranenc.com/api/v1/translations/list) in `.runtime/topics-editions.json` and its five SQLite ZIP exports in `.runtime/<edition_key>.zip`. Run `python tool/quran_topics.py` with Python 3.11+ from the project root. The importer checks verse counts, word positions and edition IDs against `assets/study.gz`. Maintain translated labels and search terms in `assets/topics/index.json` and run `flutter test test/quran_topics_test.dart`. Review labels with native speakers and check for publisher updates before release.
+
+## Hadith of the Prophet ﷺ
+
+Open **Today → Hadith of the Prophet ﷺ** or the **Hadith** tab. Browse popular topics, the seven main categories and their subtopics, or search by topic, text, explanation, grade or attribution. Enter a HadeethEnc ID such as `4560` or a reference such as `Bukhari 1` or `Muslim 1907`. Collection searches match explicit numbered citations in the Arabic bibliography. A plain number always refers to a HadeethEnc ID.
+
+The offline library includes 3,582 reports and 493 topics from [HadeethEnc.com](https://hadeethenc.com/en/home). Parent topics count each linked report once. Eight reports have no assigned category and remain searchable. The daily selection uses reports graded صحيح with a translation and explanation in the selected language. Open a report to see its wording, published grade, attribution, explanation, available lessons, Arabic word meanings and references. A translation can use an earlier Arabic revision. The reader pairs it with the Arabic wording from the same export and displays the edition dates and revision numbers.
+
+| HadeethEnc edition | Export date | Reports | Explanations |
+| --- | --- | ---: | ---: |
+| Arabic | 2026-12-25 | 3,582 | 3,582 |
+| English | 2026-06-02 | 2,328 | 2,328 |
+| Malayalam | 2026-06-02 | 920 | 854 |
+| Urdu | 2026-06-02 | 2,220 | 2,215 |
+| Tamil | 2026-06-19 | 737 | 737 |
+| Hindi | 2026-08-28 | 2,314 | 1,325 |
+| Telugu | 2026-06-02 | 854 | 854 |
+| Indonesian | 2026-06-02 | 2,260 | 2,254 |
+
+The translation and explanation each use the selected edition when available, then English, then Arabic. Section labels identify the displayed language. Grades and attributions retain their publisher wording, including Arabic in some translated editions. The previous 3,213-report study reader is still available from **Ask AI** and from the bottom of the topic directory when the study database is ready.
+
+All 280 topics in [Assabile’s index](https://www.assabile.com/hadith/topics) have matching links for additional versions and collections. Counts on the cards refer to offline reports. Browsing and search stay on the device. **Search Assabile** opens the browser with the entered query. External Assabile pages use Arabic for the Arabic interface and English otherwise.
+
+To rebuild, place the [topic index](https://www.assabile.com/hadith/topics) in `.runtime/hadith/topics.html` and the eight publisher SQLite ZIPs in `.runtime/hadith/<code>.zip`. Run `python tool/hadith.py` with Python 3.11+ and `flutter test test/hadith_test.dart`. Review publisher updates, checksums and the app-supplied topic labels in `tool/hadith_labels.txt` before distribution. Follow the [publisher’s terms](https://hadeethenc.com/en/home) and report translation issues to HadeethEnc.com.
+
 ## 99 Names of Allah
 
 Open **Today → 99 Names of Allah**. Search by number, Arabic name, transliteration or meaning. Tap a name for its offline pronunciation. Choose a reciter to hear a complete ayah using a saved Quran download or an internet connection. Gold highlights mark the relevant Arabic words. **Related verses** highlights a phrase illustrating the meaning when the name itself is absent.
@@ -172,7 +211,7 @@ Open Quran from Today or Ask AI. Search by surah, Arabic name, number or referen
 
 ## Study and voice
 
-Open **Ask AI** for the full previous study workspace including search, voice, language, filters, sources and the offline model controls. The Quran and Hadith buttons also open the readers directly.
+Open **Ask AI** for the study workspace including search, voice, language, filters, sources and the offline model controls. The Quran tab opens the reader and the Hadith tab opens the topic browser.
 
 Choose a language. Browse 114 chapters or 3,213 hadith reports. Type a reference such as 2:255, ٢:٢٥٥ or HadeethEnc 1751. Try “What does the Quran say about debt?”, “പലിശ” or “حديث الصدقة”. The examples submit the same search as typed or transcribed text. They contain no preset answers or references. Source buttons open external sites. Use the information button for edition details.
 

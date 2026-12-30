@@ -19,6 +19,16 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 
 class MainActivity : FlutterActivity() {
+    private var widgetChannel: MethodChannel? = null
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == HomeWidgets.ACTION) {
+            setIntent(intent)
+            widgetChannel?.invokeMethod("widgetReady", null)
+        }
+    }
+
     private val stickers by lazy { StickerImport(this) }
     private val labels by lazy { LabelScan(this) }
     private val stories by lazy { VerseStories(this) }
@@ -101,6 +111,28 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        widgetChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "prime/widgets").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "take" -> {
+                        val target = if (intent.action == HomeWidgets.ACTION) intent.getStringExtra("target") else null
+                        intent.removeExtra("target")
+                        result.success(target)
+                    }
+                    "pin" -> result.success(HomeWidgets.pin(this, call.arguments as String))
+                    "content" -> {
+                        val edit = getSharedPreferences("home_widgets", 0).edit()
+                        for (key in listOf("verses", "openPrime", "surahsLabel", "playLabel", "ayahLabel", "shareLabel")) {
+                            call.argument<String>(key)?.let { edit.putString(key, it) }
+                        }
+                        edit.apply()
+                        HomeWidgets.refresh(this)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/stickers").setMethodCallHandler(stickers)
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/stories").setMethodCallHandler(stories)
         io.flutter.plugin.common.EventChannel(engine.dartExecutor.binaryMessenger,
@@ -133,6 +165,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "sync" -> {
                     AdhanAudio.preferences(this).edit().putString("events",call.argument<String>("events"))
+                        .putString("nextLabel", call.argument<String>("nextLabel"))
                         .putString("openPrime", call.argument<String>("openPrime"))
                         .putString("adhanLabel", call.argument<String>("adhanLabel"))
                         .putString("stopLabel", call.argument<String>("stopLabel"))

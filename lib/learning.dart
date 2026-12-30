@@ -98,53 +98,26 @@ class _BookArt extends CustomPainter {
 
 extension _LearningEntry on _DailyState {
   String get academy => strings.learn;
-  Widget learningLink() => panel(
-    PatternBanner(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(20, 13, 13, 13),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          academy,
-                          style: titleStyle.copyWith(
-                            color: Colors.white,
-                            fontSize: 22,
-                          ),
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: gold),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    strings.learningChildrenArabicTajweedSeerah,
-                    style: const TextStyle(
-                      color: Color(0xffe0f5eb),
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            const CustomPaint(size: Size(80, 67), painter: _BookArt()),
-          ],
-        ),
+  Widget learningLink() {
+    final completed =
+        prefs?.getStringList('learn.completed')?.toSet() ?? <String>{};
+    final count = lessons
+        .where((lesson) => completed.contains(lesson.id))
+        .length;
+    return _homeCard(
+      palette: _TilePalette.indigo,
+      progress: (count, lessons.length),
+      title: academy,
+      detail: strings.learningChildrenArabicTajweedSeerah,
+      artwork: const Center(
+        child: CustomPaint(size: Size(40, 34), painter: _BookArt()),
       ),
-    ),
-    tap: () async {
-      final store = prefs ?? await SharedPreferences.getInstance();
-      if (mounted) await page(academy, (_) => _Academy(this, store));
-    },
-  );
+      tap: () async {
+        final store = prefs ?? await SharedPreferences.getInstance();
+        if (mounted) await page(academy, (_) => _Academy(this, store));
+      },
+    );
+  }
 }
 
 class _Academy extends StatefulWidget {
@@ -1028,11 +1001,10 @@ class _QuizState extends State<_Quiz> {
           ] else
             hub.text(strings.learningEveryAnswerWasCorrect),
           gap,
-          hub.action(
-            strings.learningDone,
-            Icons.check,
-            () => Navigator.pop(context),
-          ),
+          hub.action(strings.learningDone, Icons.check, () {
+            Navigator.pop(context);
+            if (!review) ads.leaveResults();
+          }),
         ] else ...[
           Text(
             '${index + 1} / ${items.length}  ·  ${q.lesson == null ? hub.alphabetTitle : hub.path(q.lesson!.track)}',
@@ -1053,6 +1025,7 @@ class _QuizState extends State<_Quiz> {
               () {
                 setState(() {
                   index++;
+                  if (!review && index == items.length) ads.completedQuiz();
                   choice = null;
                   order.shuffle();
                 });

@@ -9,12 +9,57 @@ import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
 
+private enum class WidgetScene(
+    val background: Int,
+    val highlight: Int,
+    val base: Int,
+    val accent: Int,
+) {
+    FAJR(
+        R.drawable.widget_prayer_fajr, R.drawable.widget_prayer_fajr_highlight,
+        R.color.widget_prayer_fajr_base, R.color.widget_prayer_fajr_accent,
+    ),
+    DHUHR(
+        R.drawable.widget_prayer_dhuhr, R.drawable.widget_prayer_dhuhr_highlight,
+        R.color.widget_prayer_dhuhr_base, R.color.widget_prayer_dhuhr_accent,
+    ),
+    ASR(
+        R.drawable.widget_prayer_asr, R.drawable.widget_prayer_asr_highlight,
+        R.color.widget_prayer_asr_base, R.color.widget_prayer_asr_accent,
+    ),
+    MAGHRIB(
+        R.drawable.widget_prayer_maghrib, R.drawable.widget_prayer_maghrib_highlight,
+        R.color.widget_prayer_maghrib_base, R.color.widget_prayer_maghrib_accent,
+    ),
+    ISHA(
+        R.drawable.widget_prayer_isha, R.drawable.widget_prayer_isha_highlight,
+        R.color.widget_prayer_isha_base, R.color.widget_prayer_isha_accent,
+    ),
+    EMERALD(
+        R.drawable.widget_prayer_emerald, R.drawable.widget_prayer_emerald_highlight,
+        R.color.widget_prayer_emerald_base, R.color.widget_prayer_emerald_accent,
+    );
+
+    companion object {
+        // Schedule indices skip sunrise (1).
+        fun forPrayer(index: Int?) = when (index) {
+            0 -> FAJR
+            2 -> DHUHR
+            3 -> ASR
+            4 -> MAGHRIB
+            5 -> ISHA
+            else -> EMERALD
+        }
+    }
+}
+
 class PrayerReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val restoring = intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         refresh(context, intent.getLongExtra("at", 0), restoring)
+        if (context.getSystemService(UserManager::class.java).isUserUnlocked) HomeWidgets.refresh(context)
     }
 
     companion object {
@@ -72,6 +117,10 @@ class PrayerReceiver : BroadcastReceiver() {
             // Boot broadcasts can arrive after an alarm fell due. Apply the
             // normal grace period only to the alarm we actually scheduled.
             val pendingTime = if (restoring) prefs.getLong("nextAlarm", 0) else due
+            val slots = sortedMapOf<Int, JSONObject>()
+            val calendar = java.util.Calendar.getInstance()
+            val today = calendar.get(java.util.Calendar.DAY_OF_YEAR)
+            val year = calendar.get(java.util.Calendar.YEAR)
             var next: JSONObject? = null
             var alarm = 0L
             for (i in 0 until events.length()) {
@@ -84,6 +133,11 @@ class PrayerReceiver : BroadcastReceiver() {
                         adhan = prefs.getBoolean("sound", true) && !event.getBoolean("early"),
                         scheduled = !restoring)
                 }
+                if (event.has("index") && !event.getBoolean("early")) {
+                    calendar.timeInMillis = time
+                    if (calendar.get(java.util.Calendar.DAY_OF_YEAR) == today && calendar.get(java.util.Calendar.YEAR) == year)
+                        slots[event.getInt("index")] = event
+                }
                 if (time <= now) continue
                 if (alarm == 0L && event.getBoolean("alert")) alarm = time
                 if (next == null && !event.getBoolean("early")) next = event
@@ -93,7 +147,29 @@ class PrayerReceiver : BroadcastReceiver() {
             if (c.getSystemService(UserManager::class.java).isUserUnlocked &&
                 manager.getAppWidgetIds(component).isNotEmpty()) {
                 val view = RemoteViews(c.packageName, R.layout.prayer)
-                view.setOnClickPendingIntent(R.id.panel, open(c))
+                view.setOnClickPendingIntent(R.id.panel, HomeWidgets.launch(c, "prayer"))
+                view.setTextViewText(R.id.heading, prefs.getString("nextLabel", "Next prayer"))
+                view.removeAllViews(R.id.slots)
+                val target = next?.optInt("index", -1)
+                val scene = WidgetScene.forPrayer(target)
+                val base = c.getColor(scene.base)
+                val accent = c.getColor(scene.accent)
+                view.setInt(R.id.panel, "setBackgroundResource", scene.background)
+                view.setInt(R.id.slots, "setBackgroundColor", base)
+                view.setTextColor(R.id.heading, accent)
+                view.setTextColor(R.id.timer, accent)
+                if (next != null && target != null && target >= 0) {
+                    slots[target] = next
+                    for ((index, event) in slots) {
+                        val slot = RemoteViews(c.packageName, R.layout.prayer_slot)
+                        slot.setTextViewText(R.id.slot, event.getString("title").replace(" · ", "\n"))
+                        if (index == target) {
+                            slot.setInt(R.id.slot, "setBackgroundResource", scene.highlight)
+                            slot.setTextColor(R.id.slot, base)
+                        }
+                        view.addView(R.id.slots, slot)
+                    }
+                }
                 view.setTextViewText(R.id.prayer, next?.getString("title") ?: prefs.getString("openPrime", "Open Muslim Prime"))
                 view.setViewVisibility(R.id.timer, if (next == null) 8 else 0)
                 if (next != null) {

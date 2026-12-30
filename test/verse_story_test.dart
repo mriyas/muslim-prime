@@ -13,7 +13,7 @@ import 'package:muslim_prime/verse_story.dart';
 
 void main() {
   for (final ms in [9999, 10000, 11000]) {
-    testWidgets('Preview delay for a ${ms}ms export', (tester) async {
+    testWidgets('Immediate preview for a ${ms}ms export', (tester) async {
       final done = Completer<String>();
       await tester.pumpWidget(
         MaterialApp(
@@ -25,11 +25,6 @@ void main() {
       done.complete('/test.mp4');
       await tester.pump();
       await tester.pump();
-      if (ms < 10000) {
-        expect(find.text('Preview · 0:05'), findsOneWidget);
-        expect(find.text('Save to Gallery'), findsNothing);
-        await tester.pump(const Duration(seconds: 5));
-      }
       await tester.pumpAndSettle();
       expect(find.text('Save to Gallery'), findsOneWidget);
     });
@@ -69,16 +64,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Advertisement'), findsOneWidget);
+      expect(find.text('Advertisement'), findsNothing);
       expect(find.text('50%'), findsOneWidget);
       expect(find.text('WhatsApp'), findsNothing);
       done.complete('/test.mp4');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 4999));
-      expect(find.text('Advertisement'), findsOneWidget);
-      expect(find.text('Preview · 0:01'), findsOneWidget);
-      expect(find.text('Share video'), findsNothing);
-      await tester.pump(const Duration(milliseconds: 1));
       await tester.pumpAndSettle();
       expect(find.text('Video ready'), findsOneWidget);
       expect(find.text('Advertisement'), findsNothing);

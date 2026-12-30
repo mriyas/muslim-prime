@@ -7,3 +7,7 @@
 -keep class com.google.android.gms.internal.mlkit_vision_text_**.** { *; }
 -keep class com.google.android.gms.vision.** { *; }
 -keep class com.google.android.gms.dynamite.descriptors.** { *; }
+
+# Room creates WorkManager's generated database through its no-arg constructor.
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }

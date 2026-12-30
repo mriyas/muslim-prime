@@ -65,6 +65,7 @@ class Schedule {
     int lead, {
     List<String>? names,
     bool? rtl,
+    bool includeToday = false,
   }) {
     final result = <Map<String, Object>>[];
     final labels = names ?? prayerNames[lang];
@@ -74,15 +75,16 @@ class Schedule {
         final list = times(dayPlus(now, d));
         for (final i in obligations) {
           final time = list[i];
-          if (!time.isAfter(now)) continue;
+          if (!includeToday && !time.isAfter(now)) continue;
           final enabled = mask & (1 << i) != 0;
           void add(int minutes) {
             final at = time.subtract(Duration(minutes: minutes));
-            if (at.isAfter(now)) {
+            if (at.isAfter(now) || includeToday && minutes == 0) {
               result.add({
+                'index': i,
                 'at': at.millisecondsSinceEpoch,
                 'title': '${labels[i]} · ${formatTime(time)}',
-                'alert': enabled,
+                'alert': enabled && at.isAfter(now),
                 'early': minutes > 0,
               });
             }

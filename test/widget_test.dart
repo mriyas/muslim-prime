@@ -735,7 +735,7 @@ void main() {
         matching: find.byType(NavigationDestination),
       );
       expect(items, findsNWidgets(5));
-      for (final name in ['Today', 'Prayers', 'Ask AI', 'Quran', 'Hadith']) {
+      for (final name in ['Home', 'Prayers', 'Ask AI', 'Quran', 'Hadith']) {
         expect(
           find.descendant(of: bar, matching: find.text(name)).hitTestable(),
           findsOneWidget,
@@ -794,13 +794,23 @@ void main() {
     await tester.tap(find.byIcon(Icons.search));
     await tester.pumpAndSettle();
     expect(find.textContaining('No supported'), findsOneWidget);
-    for (final i in [1, 2]) {
-      await tester.tap(find.byType(DropdownButton<int>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(languages[i]).last);
-      await tester.pumpAndSettle();
-      expect(find.text(examples.first.$2[i]), findsWidgets);
-      expect(tester.takeException(), isNull);
-    }
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    expect(find.text('${languages[2]} · In progress'), findsWidgets);
+    await tester.tap(find.text(languages[1]).last);
+    await tester.pumpAndSettle();
+    expect(find.text(examples.first.$2[1]), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ask AI shows Arabic examples for a saved Arabic locale', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'lang': 2});
+    await tester.pumpWidget(const Prime(download: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اسأل'));
+    await tester.pumpAndSettle();
+    expect(find.text(examples.first.$2[2]), findsWidgets);
   });
 }

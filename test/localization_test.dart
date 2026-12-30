@@ -55,7 +55,7 @@ void main() {
             ? TextDirection.rtl
             : TextDirection.ltr,
       );
-      expect(find.text(language.strings.today), findsOneWidget);
+      expect(find.text(language.strings.homeTab), findsOneWidget);
       expect(
         (await SharedPreferences.getInstance()).getString('app.locale'),
         language.code,
@@ -68,23 +68,21 @@ void main() {
     });
   }
 
-  testWidgets('Both pickers switch between locales sharing English content', (
-    tester,
-  ) async {
+  testWidgets('Both pickers switch between released languages', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const Prime(download: false));
     await tester.pumpAndSettle();
-    for (final l in [AppLanguage.urdu, AppLanguage.indonesian]) {
+    for (final l in [AppLanguage.malayalam, AppLanguage.english]) {
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.label).last);
       await tester.pumpAndSettle();
-      expect(find.text(l.strings.today), findsOneWidget);
+      expect(find.text(l.strings.homeTab), findsOneWidget);
       expect(
         (await SharedPreferences.getInstance()).getString('app.locale'),
         l.code,
       );
-      if (l == AppLanguage.urdu) {
+      if (l == AppLanguage.malayalam) {
         await tester.tap(find.text(l.strings.askAI));
         await tester.pumpAndSettle();
       }

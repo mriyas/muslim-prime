@@ -52,13 +52,26 @@ class GrowthLog {
 
 extension _GrowthEntry on _DailyState {
   String get growthTitle => strings.spiritualGrowth;
-  Widget growthLink() {
+  Widget growthLink({bool compact = false}) {
     final p = prefs;
     if (p == null) return const SizedBox.shrink();
     final log = GrowthLog(p);
     final n = log.prayers(now);
     final habits = log.habits;
     final done = habits.where((id) => log.checked(now, id)).length;
+    void open() => page(growthTitle, (_) => _Growth(log, widget));
+    if (compact) {
+      return _homeCard(
+        palette: _TilePalette.olive,
+        title: growthTitle,
+        detail: habits.isEmpty
+            ? strings.growthPrayersHabitsJournal
+            : '$prayers · ${strings.growthHabits} $done/${habits.length}',
+        icon: Icons.eco_outlined,
+        progress: (n, obligations.length),
+        tap: open,
+      );
+    }
     return panel(
       Padding(
         padding: const EdgeInsets.all(16),
@@ -116,7 +129,7 @@ extension _GrowthEntry on _DailyState {
           ],
         ),
       ),
-      tap: () => page(growthTitle, (_) => _Growth(log, widget)),
+      tap: open,
     );
   }
 }

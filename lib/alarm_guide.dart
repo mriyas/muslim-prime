@@ -264,11 +264,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
           Row(
             children: [
               Expanded(child: Text(s.prayerLabels[i], style: bodyStyle)),
-              _prayerTime(
-                context,
-                times[i],
-                style: titleStyle.copyWith(fontSize: 16),
-              ),
+              _prayerTime(times[i], style: titleStyle.copyWith(fontSize: 16)),
               home.prayerBell(context, i, changed: refresh),
             ],
           ),

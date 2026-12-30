@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:muslim_prime/ads.dart';
 import 'package:muslim_prime/app_language.dart';
 import 'package:muslim_prime/arabic_font.dart';
 import 'package:muslim_prime/corpus.dart';
@@ -181,6 +182,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
+      expect(find.byType(AdSlot), findsNothing);
       expect(find.text('Before sleeping'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'zz-no-result');
       await tester.pumpAndSettle();

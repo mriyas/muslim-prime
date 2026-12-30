@@ -173,9 +173,20 @@ class _ReadingState extends State<_Reading> {
   String get markTitle => strings.quranBookmark;
   String get playTitle => strings.quranPlay;
   String get pauseTitle => strings.quranPause;
+  LiveSession? liveSession;
+  void pauseReading(){
+    if (loading) {
+      stop();
+    } else {
+      player?.pause();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    liveSession = LiveHost.maybeOf(context);
+    liveSession?.register(pauseReading);
     lifecycle = AppLifecycleListener(
       onInactive: () {
         halt();
@@ -206,6 +217,7 @@ class _ReadingState extends State<_Reading> {
 
   @override
   void dispose() {
+    liveSession?.unregister(pauseReading);
     listenToken++;
     if (listening) speech.invokeMethod('stop');
     phones.dispose();
@@ -522,6 +534,7 @@ class _ReadingState extends State<_Reading> {
       );
       if (!mounted || gen != generation) return;
       setState(() => loading = false);
+      liveSession?.pause();
       await a.play();
     } catch (_) {
       if (gen == generation) error();
@@ -549,6 +562,7 @@ class _ReadingState extends State<_Reading> {
         player!.pause();
       } else {
         focus(id);
+        liveSession?.pause();
         player!.play().catchError((_) {
           error();
         });
@@ -696,6 +710,7 @@ class _ReadingState extends State<_Reading> {
   final livePage = GlobalKey<_RecitationPageState>();
   String? notice;
   bool reviewing = false;
+  late bool showCorrections = p.getBool('q.showCorrections') ?? false;
   late final history = _RecitationHistory(p);
   Map<FlowPoint, int> get attempts => history.attempts;
   bool get inPractice => listening || starting;
@@ -898,39 +913,49 @@ class _ReadingState extends State<_Reading> {
                 ),
               ],
             ),
-            const SizedBox(height: 3),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
-                children: [
-                  for (final band in MatchBand.values)
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 1),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 4,
-                          horizontal: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: band.fill,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            band.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: band.text,
+            SwitchListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.quranShowCorrections),
+              value: showCorrections,
+              onChanged: (value) {
+                setState(() => showCorrections = value);
+                p.setBool('q.showCorrections', value);
+              },
+            ),
+            if (showCorrections)
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(
+                  children: [
+                    for (final band in MatchBand.values)
+                      Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 4,
+                            horizontal: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: band.fill,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              band.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: band.text,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
           ],
           if (notice != null)
             Semantics(
@@ -1405,30 +1430,28 @@ class _ReadingState extends State<_Reading> {
                     label: Text(noteText),
                   ),
                 if (!practiceHere)
-                  Wrap(
+                  Row(
                     children: [
-                      TextButton.icon(
-                        icon: const Icon(Icons.menu_book_rounded, size: 17),
-                        label: Text(strings.quranTranslationTafsir),
-                        onPressed: () => study(v),
-                      ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.mic_rounded, size: 18),
-                        label: Text(strings.studyTajweedPronunciation),
-                        onPressed: () => coach(v),
+                      verseAction(
+                        Icons.menu_book_rounded,
+                        strings.shelvesTafsir,
+                        strings.quranTranslationTafsir,
+                        () => study(v),
                       ),
                       if (canShareVideo)
-                        TextButton.icon(
+                        verseAction(
+                          Icons.share_outlined,
+                          strings.quranShare,
+                          strings.storyTitle,
+                          () => shareVideo(v),
                           key: ValueKey('share-verse-$id'),
-                          icon: const Icon(Icons.share_outlined, size: 17),
-                          label: Text(strings.storyTitle),
-                          onPressed: () => shareVideo(v),
                         ),
                       if (lib.widget.ask != null)
-                        TextButton.icon(
-                          icon: const Icon(Icons.auto_awesome, size: 17),
-                          label: Text(askTitle),
-                          onPressed: () => askVerse(v),
+                        verseAction(
+                          Icons.auto_awesome,
+                          strings.quranAsk,
+                          askTitle,
+                          () => askVerse(v),
                         ),
                     ],
                   ),
@@ -1467,6 +1490,36 @@ class _ReadingState extends State<_Reading> {
       ],
     );
   }
+
+  Widget verseAction(
+    IconData icon,
+    String label,
+    String tooltip,
+    VoidCallback onPressed, {
+    Key? key,
+  }) => Expanded(
+    child: Tooltip(
+      message: tooltip,
+      child: TextButton(
+        key: key,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        onPressed: onPressed,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17),
+              const SizedBox(width: 5),
+              Text(label, maxLines: 1),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 
   void options(Passage v) {
     final id = v.id;
@@ -1838,7 +1891,9 @@ class _ReadingState extends State<_Reading> {
                           word: liveWord,
                           retry: false,
                           continuous: true,
-                          scores: history.scores,
+                          scores: (reviewing && !starting) || showCorrections
+                              ? history.scores
+                              : const {},
                           onPractice: reviewing && !starting
                               ? practiceWord
                               : null,

@@ -28,10 +28,16 @@ extension _Mentor on _AcademyState {
       },
     ),
   );
-  void recite([int? start]) =>
-      home.page(reciteTitle, (_) => _Rehearsal(this, start));
-  void library([int? start]) =>
-      home.page(libraryTitle, (_) => _Shelves(this, start));
+  void recite([int? start]) => home.page(
+    reciteTitle,
+    (_) => _Rehearsal(this, start),
+    settings: const WithoutAppBanner(),
+  );
+  void library([int? start]) => home.page(
+    libraryTitle,
+    (_) => _Shelves(this, start),
+    settings: const WithoutAppBanner(),
+  );
   Future<void> askVerse(int id) async {
     final rows = await home.widget.corpus?.ref(surah(id), ayah(id));
     if (!mounted) return;
@@ -205,6 +211,7 @@ class _MentorPageState extends State<_MentorPage> {
             await h.home.page(
               h.reciteTitle,
               (_) => _Rehearsal(h, retry ?? last),
+              settings: const WithoutAppBanner(),
             );
             if (mounted) setState(() {});
           },

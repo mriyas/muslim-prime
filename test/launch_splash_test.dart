@@ -22,15 +22,13 @@ void main() {
           ),
         ),
       );
-      final group = find.ancestor(
-        of: find.text('السَّلَامُ عَلَيْكُمْ'),
-        matching: find.byType(Column),
-      );
-      final bounds = tester.getRect(group);
-      final fraction = size.height > size.width ? 0.25 : 0.5;
+      final bounds = tester.getRect(find.text('السَّلَامُ عَلَيْكُمْ'));
+      final artwork = tester.getRect(find.byType(Image));
+      expect(artwork.top, greaterThanOrEqualTo(padding.top));
+      expect(artwork.bottom, lessThan(bounds.top));
       expect(
         bounds.center.dy,
-        closeTo(padding.top + (size.height - padding.vertical) * fraction, 1),
+        greaterThan(padding.top + (size.height - padding.vertical) * 0.75),
       );
       expect(bounds.center.dx, closeTo(size.width / 2, 1));
       expect(bounds.top, greaterThanOrEqualTo(padding.top - 1));

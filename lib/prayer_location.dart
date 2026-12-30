@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:adhan/adhan.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 class PrayerGeocoder {
@@ -101,4 +102,26 @@ class PrayerGeocoder {
     }
     return address;
   }
+}
+
+Future<Coordinates> currentPrayerLocation() async {
+  var permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+  if (permission != LocationPermission.whileInUse &&
+      permission != LocationPermission.always) {
+    throw StateError('permission');
+  }
+  final pos = await Geolocator.getCurrentPosition(
+    locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      timeLimit: Duration(seconds: 20),
+    ),
+  );
+  return Coordinates(
+    double.parse(pos.latitude.toStringAsFixed(4)),
+    double.parse(pos.longitude.toStringAsFixed(4)),
+    validate: true,
+  );
 }

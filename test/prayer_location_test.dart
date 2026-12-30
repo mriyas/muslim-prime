@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:adhan/adhan.dart';
+import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -9,6 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:muslim_prime/daily.dart';
 import 'package:muslim_prime/prayer_location.dart';
+import 'package:muslim_prime/prayers.dart';
+import 'package:muslim_prime/sky.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Geocoder extends PrayerGeocoder {
@@ -52,6 +55,10 @@ Future<void> openApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => Directionality(
+        textDirection: lang == 2 ? TextDirection.rtl : TextDirection.ltr,
+        child: child!,
+      ),
       home: Daily(
         lang: lang,
         study: const SizedBox(),
@@ -77,6 +84,38 @@ Future<void> tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'Prayer card follows the next prayer through overnight rollover',
+    (tester) async {
+      final day = DateTime(2026, 3, 20);
+      final longitude = day.timeZoneOffset.inMinutes / 4;
+      final times = Schedule(
+        Coordinates(0, longitude),
+        methods.keys.first,
+        false,
+      ).times(day);
+      SharedPreferences.setMockInitialValues({'lat': 0.0, 'lon': longitude});
+      var now = times.first.subtract(const Duration(minutes: 5));
+      await withClock(Clock(() => now), () async {
+        await openApp(tester, _Geocoder((_, _) async => null), lang: 2);
+        const scenes = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'fajr'];
+        for (final (i, name) in scenes.indexed) {
+          if (i > 0) {
+            now = times[obligations[i - 1]];
+            await tester.pump(const Duration(seconds: 1));
+          }
+          final scene = find.byWidgetPredicate(
+            (widget) => widget is CustomPaint && widget.painter is Skyline,
+          );
+          final painter = tester.widget<CustomPaint>(scene).painter as Skyline;
+          expect(painter.scene.name, name);
+          expect(painter.flip, isTrue);
+        }
+      });
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   const google = PrayerGeocoder(apiKey: 'test');
   final point = Coordinates(9.9312, 76.2673);
   test(

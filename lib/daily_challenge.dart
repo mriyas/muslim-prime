@@ -9,24 +9,12 @@ extension _ChallengeEntry on _DailyState {
         : answers.isEmpty
         ? strings.challengeIntro
         : strings.challengeResume('${answers.length}');
-    return panel(
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-        leading: CircleAvatar(
-          backgroundColor: gold,
-          foregroundColor: const Color(0xff805112),
-          child: Icon(
-            complete ? Icons.check_rounded : Icons.emoji_events_outlined,
-          ),
-        ),
-        title: Text(strings.dailyChallenge, style: titleStyle),
-        subtitle: Text(
-          subtitle,
-          style: TextStyle(color: context.colors.onSurfaceVariant),
-        ),
-        trailing: Icon(Icons.chevron_right, color: context.colors.primary),
-      ),
-      color: context.colors.goldSurface,
+    return _homeCard(
+      palette: _TilePalette.saffron,
+      title: strings.dailyChallenge,
+      detail: subtitle,
+      progress: (answers.length, challengeLength),
+      icon: complete ? Icons.check_rounded : Icons.emoji_events_outlined,
       tap: () async {
         final store = prefs ?? await SharedPreferences.getInstance();
         if (mounted) {

@@ -12,6 +12,7 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ads.dart';
 import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'coach.dart';
@@ -19,6 +20,7 @@ import 'corpus.dart';
 import 'daily.dart' show gap, titleStyle;
 import 'l10n/generated/app_localizations.dart';
 import 'languages.dart' show clean;
+import 'live.dart';
 import 'localized_content.dart';
 import 'ornament.dart';
 import 'practice.dart' show speechKey, spokenWords;
@@ -118,6 +120,7 @@ class _Library extends State<QuranLibrary> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: const WithoutAppBanner(),
         builder: (_) =>
             _Reading(this, id, play, mushaf, practice, planner, showReview),
       ),

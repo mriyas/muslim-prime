@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,7 @@ import 'package:line_icons/line_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
+import 'ads.dart';
 import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'corpus.dart';
@@ -1074,8 +1074,7 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
     );
   }
 
-  int countdown = 0;
-  bool get rendering => !failed && path == null && countdown == 0;
+  bool get rendering => !failed && path == null;
 
   @override
   void initState() {
@@ -1091,28 +1090,11 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
       progress = 0;
     });
     try {
-      final elapsed = clock.stopwatch()..start();
       final file = await widget.renderVideo((value) {
         if (mounted && value > progress) setState(() => progress = value);
       });
-      elapsed.stop();
-      if (!mounted) return;
-      if (elapsed.elapsed < const Duration(seconds: 10)) {
-        setState(() {
-          progress = 1;
-          countdown = 5;
-        });
-        final ticks = Timer.periodic(const Duration(seconds: 1), (timer) {
-          if (mounted && timer.tick < 5) {
-            setState(() => countdown = 5 - timer.tick);
-          }
-        });
-        await Future<void>.delayed(const Duration(seconds: 5));
-        ticks.cancel();
-      }
       if (mounted) {
         setState(() {
-          countdown = 0;
           path = file;
           progress = 1;
         });
@@ -1160,25 +1142,7 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (path == null) ...[
-                      Container(
-                        width: 300,
-                        height: 250,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: context.colors.surfaceContainer,
-                          border: Border.all(
-                            color: context.colors.outlineVariant,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          s.storyAd,
-                          style: TextStyle(
-                            color: context.colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
+                      if (rendering) const AdSlot.native(),
                       Icon(
                         failed
                             ? Icons.error_outline
@@ -1242,9 +1206,7 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        countdown > 0
-                            ? '${s.preview} · ${_clock(countdown * 1000)}'
-                            : '${(progress * 100).floor()}%',
+                        '${(progress * 100).floor()}%',
                         style: TextStyle(color: context.colors.primary),
                       ),
                     ],

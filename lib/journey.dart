@@ -7,39 +7,12 @@ extension _Journey on _DailyState {
   String get travel => strings.journeyTravelPlanner;
   String get umrah => strings.journeyUmrah;
   String get hajj => strings.journeyHajj;
-  Widget journeyLink() => panel(
-    PatternBanner(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            const _RouteArt(),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    journey,
-                    style: titleStyle.copyWith(color: Colors.white),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    strings.journeyMosquesHalalScannerHajjUmrah,
-                    style: const TextStyle(
-                      color: gold,
-                      height: 1.4,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Colors.white),
-          ],
-        ),
-      ),
-    ),
+  Widget journeyLink() => _homeCard(
+    palette: _TilePalette.garnet,
+    title: journey,
+    detail: strings.journeyMosquesHalalScannerHajjUmrah,
+    featured: true,
+    artwork: const FittedBox(child: _RouteArt()),
     tap: openJourneys,
   );
   Future<void> openJourneys() async {
@@ -961,7 +934,7 @@ class _PlannerState extends State<_Planner> {
                   child: Row(
                     children: [
                       Expanded(child: Text(h.strings.prayerLabels[i])),
-                      _prayerTime(context, time),
+                      _prayerTime(time),
                     ],
                   ),
                 ),

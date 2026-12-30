@@ -159,6 +159,7 @@ void main() {
             (_, _) async {},
             () {},
             prefs,
+            ask: (_) {},
           ),
         ),
       );
@@ -186,6 +187,11 @@ void main() {
         final button = find.byKey(const ValueKey('share-verse-2'));
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
+        final y = tester.getCenter(find.text('Share').first).dy;
+        for (final label in ['Tafsir', 'Ask']) {
+          expect(tester.getCenter(find.text(label).first).dy, closeTo(y, 1));
+        }
+        expect(find.text('Tajweed & pronunciation'), findsNothing);
         await tester.tap(button);
       }
       // Inspect the pushed page before the platform media players initialize.
@@ -484,6 +490,8 @@ void main() {
         await tester.pumpAndSettle();
         final toggle = find.byKey(const ValueKey('listen-along'));
         await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Show corrections'));
         await tester.pumpAndSettle();
         session.scores.addAll({(1, 0): 99, (1, 1): 75, (1, 2): 35, (1, 3): 86});
         await session.emit((1, 3), false, false);
@@ -874,6 +882,11 @@ void main() {
           mode,
         );
         expect(find.text('Next chapter'), findsOneWidget);
+        final corrections = find.text('Show corrections');
+        expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+        expect(find.text(MatchBand.values.first.label), findsNothing);
+        await tester.tap(corrections);
+        await tester.pumpAndSettle();
         for (final band in MatchBand.values) {
           expect(find.text(band.label), findsOneWidget);
         }
@@ -895,6 +908,13 @@ void main() {
         final page = tester.widget<RecitationPage>(find.byType(RecitationPage));
         expect(page.verse.id, 2);
         expect(page.scores[(1, 3)], 7);
+        await tester.tap(corrections);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<RecitationPage>(find.byType(RecitationPage)).scores,
+          isEmpty,
+        );
+        expect(find.text(MatchBand.values.first.label), findsNothing);
         expect(session.starts, [(1, 0)]);
         expect(calls, isNot(contains('stop')));
         expect(calls, isNot(contains('sayWord')));
@@ -929,6 +949,8 @@ void main() {
         await tester.tap(find.text('Done'));
         await tester.pumpAndSettle();
         if (!mode) {
+          await tester.tap(find.byIcon(Icons.more_horiz).first);
+          await tester.pumpAndSettle();
           final link = find.text('Tajweed & pronunciation').first;
           await tester.ensureVisible(link);
           await tester.pumpAndSettle();

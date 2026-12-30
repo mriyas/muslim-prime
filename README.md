@@ -4,7 +4,7 @@ Flutter daily companion, study reader, offline search and voice app for Android 
 
 ## Localization
 
-Today and Ask AI share an interface language preference. English, Malayalam, Arabic, Urdu, Tamil, Hindi, Telugu and Indonesian use bundled Flutter catalogs. Arabic and Urdu use right-to-left layouts. The five newest translations are machine-assisted drafts. Have native speakers and qualified reviewers check them before distribution, especially worship instructions, fiqh and study material.
+Home and Ask AI share an interface language preference. English, Malayalam, Arabic, Urdu, Tamil, Hindi, Telugu and Indonesian use bundled Flutter catalogs. Arabic and Urdu use right-to-left layouts. The five newest translations are machine-assisted drafts. Have native speakers and qualified reviewers check them before distribution, especially worship instructions, fiqh and study material.
 
 For the five new interfaces, general study text, indexed searches, voice and offline AI use the English content setting. Quran Topics and Hadith of the Prophet have separate offline editions for all five. The original Quran and Hadith study editions remain unchanged. Translated sample questions are mapped to the corresponding English search. Prayer reminders use the selected interface language. Citations, proper names, Arabic recitations, transliterations and licenses retain their source wording.
 
@@ -69,26 +69,26 @@ To rebuild assets/hafs.gz and assets/hafs_words.gz install quran-transcript==0.1
 
 ## Daily companion
 
-On **Today**, tap **Set location** and choose a one-time location fix or enter latitude and longitude in decimal degrees. West and south are negative. Save the settings. The coordinates are kept in device preferences. **Prayers** → settings lets you change them or clear the location and alerts. Use the phone’s local time zone and update the saved position after travel. The default is Muslim World League with standard Asr. Select your local method and check against your mosque. At extreme latitudes some dates can have no calculable timetable.
+On **Home**, tap **Set location** and choose a one-time location fix or enter latitude and longitude in decimal degrees. West and south are negative. Save the settings. The coordinates are kept in device preferences. **Prayers** → settings lets you change them or clear the location and alerts. Use the phone’s local time zone and update the saved position after travel. The default is Muslim World League with standard Asr. Select your local method and check against your mosque. At extreme latitudes some dates can have no calculable timetable.
 
-**Show place name** displays the nearest named area in Prayer settings, Prayers and Qibla. It defaults to on for new and previously saved locations. If you turned it off and saved, it stays off. Use the pencil to edit coordinates or **Preview place name** to check a manual entry. With lookup enabled, the app sends the coordinates and selected language to the configured geocoder. It keeps the displayed name in memory only. Turn the switch off to keep coordinates local. If a lookup fails, the coordinates remain visible and you can retry in Prayer settings. Prayer times and Qibla work offline either way.
+**Show place name** displays the nearest named area in Prayer settings, Prayers and Qibla. It defaults to on for new and previously saved locations. If you turned it off and saved, it stays off. Use the pencil to edit coordinates or **Preview place name** to check a manual entry. With lookup enabled, the app sends the coordinates and selected language to the configured geocoder. Saving a place in the introduction stores its name locally for offline display in the selected language. Saving different coordinates, turning off place names and saving, or clearing the location removes that name. Turn the switch off to keep coordinates local. If a lookup fails, the coordinates remain visible and you can retry in Prayer settings. Prayer times and Qibla work offline either way.
 
 - The next prayer skips sunrise. Times are in 24-hour format. Android uses the rotation vector sensor and magnetic declination for Qibla. Hold flat in portrait away from metal. Without a live heading, orient the top of the phone to true north.
 - On Android, open **Prayers → Adhan alarm guide** to check permissions, choose prayers and see the next scheduled prayer alert. **Test Adhan now** sends a short notification to check sound without changing the schedule. See the [setup guide with Android screenshots](docs/adhan-alarms/README.md).
 - Tap the bell beside each desired prayer and allow notifications. Tap the highlighted name under **Prayers → Adhan Sound** to preview recordings, download them for offline use or select a saved recording. The switch at the bottom of the sound page is on by default. Early reminders and alerts with Adhan switched off use the system notification tone. Android notification channel settings, volume and Do Not Disturb can limit or silence playback. Allow exact alarm access for timely delivery. Delayed alarms more than ten minutes late are skipped.
 - At a scheduled prayer, a media playback foreground service plays the local Adhan with the screen locked, even after the app closes. Tap **Stop audio** on the notification to end it early. Playback uses notification volume. Android handles custom notification tones, restricted sound modes, boot catch-up and alerts where the system prevents the service from starting.
-- On Android, long-press the launcher background and select Widgets → Muslim Prime to add the countdown. Both widget and alarms use a rolling 35-calendar-day schedule refreshed on opening the app. Reopen after time zone changes, travel, force stop or changing alarm permissions.
+- On Android, open Home → Widgets in the app or long-press the launcher background and choose Widgets → Muslim Prime. Prayer times highlights the next prayer. In Play Quran, tap the surah name to pick and play directly on the launcher. Use the previous, play/pause and next controls without opening the app. The progress bar shows elapsed and remaining time for the full surah. Remaining time uses estimated verse lengths until the recordings load. Regenerate the timing index with `python3 tool/widget_times.py` when updating recitation clips. Today’s ayah opens the passage, and Share opens its video editor. The prayer widget and alarms use a rolling 35-calendar-day schedule refreshed on opening the app. Reopen after time zone changes, travel, force stop or changing alarm permissions.
 - Calendar shows the Hijri equivalent and prayer timetable for a selected Gregorian day. Set a local moon-sighting correction of up to two days either way. Dates follow civil midnight.
 - Open **Tasbeeh** to count a phrase or follow a guided sequence. Morning and evening Adhkar have separate daily counters. Tap a dua or the daily verse to view the original record with translations, source and reading controls.
 - On Android, tap **Share** on **Verse of the day** or **Share verse video** under any ayah. In Mushaf, tap the ayah and choose **Share verse video**. Choose Moonrise, Sunset or Aurora, then use **Text → Arabic** for the Quran font, size and color. The editor starts with the reader’s font.
 - Under **Advanced → Ayahs**, add the next ayah or enter a range such as `2:253–256`. Separate individual references with commas, for example `2:253, 2:256`. The video plays each selected ayah once in Quran order, at normal speed, and ends with the last recording. Only the background loops. The Arabic surah name and reference update with the current ayah.
 - **Advanced → Translation** accepts one or two selections. English, Malayalam and Hilali & Khan are included offline. Choose **More translations** for [QuranEnc](https://quranenc.com/en/home/api/). This downloads a catalogue and requests the selected chapters for online editions. Text appears without footnotes. Short translations remain on screen while longer ones advance in phrases. The app uses quran-align timing estimates for Alafasy and Husary, interpolating missing word times. Husary timestamps come from the 64 kbps edition. The audio is the reader’s original 128 kbps recording, downloaded from EveryAyah when uncached.
-- Every MP4 includes the reciter credit and Muslim Prime watermark. Tap **Generate video** to render once and follow progress. The advertisement placeholder only appears on this screen. If generation takes less than 10 seconds, a five-second countdown keeps the placeholder visible before the preview opens. When ready, play or scrub the exported MP4 on the same screen. **Save to Gallery** stores it under **Movies/Muslim Prime**. Tap **WhatsApp** to select My status or a chat, or **Facebook** or **Instagram** to choose an available destination. **Share video** opens the Android chooser, which also appears if the selected app is unavailable. The app never posts automatically.
+- Every MP4 includes the reciter credit and Muslim Prime watermark. Tap **Generate video** to render once and follow progress. An optional native ad can appear while rendering. The preview opens as soon as generation finishes. When ready, play or scrub the exported MP4 on the same screen. **Save to Gallery** stores it under **Movies/Muslim Prime**. Tap **WhatsApp** to select My status or a chat, or **Facebook** or **Instagram** to choose an available destination. **Share video** opens the Android chooser, which also appears if the selected app is unavailable. The app never posts automatically.
 - The [Assabile Adhan catalog](https://www.assabile.com/adhan-call-prayer) supplies the 259 entries in `assets/adhan-catalog.json`. [Ahmed Al-Haddad, Egypt](https://media.assabile.com/assabile/adhan_3435370/f30b7631d625.mp3) is bundled and is the fallback if the selected file is lost or damaged. Other previews and downloads contact Assabile only on request. Entries without a listed country remain unassigned. Source entry 228 has no listed duration and may fail audio validation.
 
 ## Tasbeeh
 
-Open **Today → Tasbeeh**. In **Manual**, say the displayed phrase and tap anywhere on the bead ring once. Manual counting works offline without microphone access or an account. Green beads show completed repetitions and gold marks the next one. Each phrase and sequence resumes independently. Counts from earlier versions remain in **Free count** with their original target.
+Open **Home → Tasbeeh**. In **Manual**, say the displayed phrase and tap anywhere on the bead ring once. Manual counting works offline without microphone access or an account. Green beads show completed repetitions and gold marks the next one. Each phrase and sequence resumes independently. Counts from earlier versions remain in **Free count** with their original target.
 
 On Android, choose **Voice count** and allow microphone access. Repeat the displayed Arabic phrase continuously at a comfortable pace. Short repetitions can run together. The number may advance by several beads at once as each group is checked. The existing speech model (about 32 MB, downloaded once) runs on the device. Audio and transcripts stay in memory during processing. Only progress and counter settings are saved.
 
@@ -108,7 +108,7 @@ The interaction and morning/evening grouping follow the [Assabile tasbih counter
 
 ## Daily Challenge
 
-Open **Today → Daily Challenge** for ten untimed questions. Everyone on the same app version gets the same set until 00:00 UTC. The app saves each answer locally. Return to continue an unfinished round, or tap a completed round to see the score and review mistakes. Completing consecutive days builds a streak. Practice replays leave the first score and streak unchanged. **Copy score** copies a spoiler-free result to the clipboard.
+Open **Home → Daily Challenge** for ten untimed questions. Everyone on the same app version gets the same set until 00:00 UTC. The app saves each answer locally. Return to continue an unfinished round, or tap a completed round to see the score and review mistakes. Completing consecutive days builds a streak. Practice replays leave the first score and streak unchanged. **Copy score** copies a spoiler-free result to the clipboard.
 
 Use **50/50** once per round to remove two incorrect options. Tap a source after answering to read the Quran passage or HadeethEnc report in the study library. For the listening question, **Listen** uses a saved recitation if available and otherwise requests the ayah from EveryAyah. Select **Use a text question instead** to finish entirely offline.
 
@@ -116,7 +116,7 @@ The format and some factual references draw on [Assabile’s daily quiz](https:/
 
 ## Quran Topics
 
-Open **Today → Quran Topics** and search by topic in any supported language or by a highlighted Arabic word. Swipe the group filters to narrow the list. Open a topic to read the Arabic and its meaning, play one ayah or choose **Listen to all**. The audio bar returns to the current verse. Both reciters use saved Quran recordings first and stream uncached verses from EveryAyah.
+Open **Home → Quran Topics** and search by topic in any supported language or by a highlighted Arabic word. Swipe the group filters to narrow the list. Open a topic to read the Arabic and its meaning, play one ayah or choose **Listen to all**. The audio bar returns to the current verse. Both reciters use saved Quran recordings first and stream uncached verses from EveryAyah.
 
 The [Assabile topic index](https://www.assabile.com/quran/topics) supplies the groupings, 228 topics and 10 reading occasions. The 12,722 links include complete surahs for the occasions. Gold marks the words highlighted in the source when available. Some passages relate to a topic without naming it. **Assabile** opens the original page for additional context, including subtopics and hadith references. Searching and reading work offline.
 
@@ -132,7 +132,7 @@ For updates, save the Assabile index in `.runtime/topics.html` and the public to
 
 ## Hadith of the Prophet ﷺ
 
-Open **Today → Hadith of the Prophet ﷺ** or the **Hadith** tab. Browse popular topics, the seven main categories and their subtopics, or search by topic, text, explanation, grade or attribution. Enter a HadeethEnc ID such as `4560` or a reference such as `Bukhari 1` or `Muslim 1907`. Collection searches match explicit numbered citations in the Arabic bibliography. A plain number always refers to a HadeethEnc ID.
+Open **Home → Hadith of the Prophet ﷺ** or the **Hadith** tab. Browse popular topics, the seven main categories and their subtopics, or search by topic, text, explanation, grade or attribution. Enter a HadeethEnc ID such as `4560` or a reference such as `Bukhari 1` or `Muslim 1907`. Collection searches match explicit numbered citations in the Arabic bibliography. A plain number always refers to a HadeethEnc ID.
 
 The offline library includes 3,582 reports and 493 topics from [HadeethEnc.com](https://hadeethenc.com/en/home). Parent topics count each linked report once. Eight reports have no assigned category and remain searchable. The daily selection uses reports graded صحيح with a translation and explanation in the selected language. Open a report to see its wording, published grade, attribution, explanation, available lessons, Arabic word meanings and references. A translation can use an earlier Arabic revision. The reader pairs it with the Arabic wording from the same export and displays the edition dates and revision numbers.
 
@@ -155,7 +155,7 @@ To rebuild, place the [topic index](https://www.assabile.com/hadith/topics) in `
 
 ## 99 Names of Allah
 
-Open **Today → 99 Names of Allah**. Search by number, Arabic name, transliteration or meaning. Tap a name for its offline pronunciation. Choose a reciter to hear a complete ayah using a saved Quran download or an internet connection. Gold highlights mark the relevant Arabic words. **Related verses** highlights a phrase illustrating the meaning when the name itself is absent.
+Open **Home → 99 Names of Allah**. Search by number, Arabic name, transliteration or meaning. Tap a name for its offline pronunciation. Choose a reciter to hear a complete ayah using a saved Quran download or an internet connection. Gold highlights mark the relevant Arabic words. **Related verses** highlights a phrase illustrating the meaning when the name itself is absent.
 
 Tap **Play All** to hear all 99 names offline in order. The list scrolls to keep the current name highlighted. Use **Pause** and **Resume** to continue from the same spot. Searching or opening a name pauses playback. Resuming clears the search and returns to the current name.
 
@@ -165,7 +165,7 @@ The [individual pronunciations](https://github.com/soachishti/Asma-ul-Husna) use
 
 ## Travel and pilgrimage
 
-Open **Today → Travel & pilgrimage** in English, Malayalam or Arabic.
+Open **Home → Travel & pilgrimage** in English, Malayalam or Arabic.
 
 - **Nearby mosques** searches within 1, 3 or 5 km. Searching sends coordinates rounded to three decimal places to Overpass for [OpenStreetMap](https://www.openstreetmap.org/copyright) data. Results depend on map coverage and show straight-line distance. Save places for offline viewing. Directions open Google Maps.
 - **Halal scanner** uses [bundled ML Kit text recognition](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) on Android to read Latin-script labels from a camera or image. Images open a report automatically. Check the extracted text or type ingredients, then tap **Check ingredients** or the keyboard’s Done key. The limited keyword list also recognizes some Arabic and Malayalam terms. The report separates common negative claims, E and INS codes, source questions and other recognized terms. It can still miss unfamiliar ingredients and misread wording. Check certification and ask the producer about sources, even when nothing is flagged. See the [IFANCA ingredient guide](https://ifanca.org/resources/halal-shoppers-guide-to-ingredients/).
@@ -174,7 +174,7 @@ Open **Today → Travel & pilgrimage** in English, Malayalam or Arabic.
 
 ## Learn
 
-Open **Today → Learn** below Spiritual growth. The four paths each have six short lessons in English, Malayalam and Arabic. Choose a path or continue the most recent unfinished lesson. Answer the check correctly to mark a lesson complete. A missed answer can be retried. Scores and progress are shared on this device across the three languages.
+Open **Home → Learn**. The four paths each have six short lessons in English, Malayalam and Arabic. Choose a path or continue the most recent unfinished lesson. Answer the check correctly to mark a lesson complete. A missed answer can be retried. Scores and progress are shared on this device across the three languages.
 
 - **Children** uses everyday situations to practise kindness, greeting, gratitude and patience.
 - **Arabic** has a 28-letter board, letter recognition practice, short vowels and vocabulary.
@@ -186,20 +186,20 @@ Lessons and quizzes work offline. Tap a Quran reference for the full passage, tr
 
 ## Study studio
 
-Open **Today → Learn → Study studio**. The personal tutor prioritizes unanswered mistakes in the selected subject, then unfinished lessons, then older practice. Subject, recent lesson IDs and missed questions are stored locally. Choose **Ask about ayah** for the existing offline assistant, which receives the selected passage and your question. Lesson history, transcripts and commentary stay outside the model prompt.
+Open **Home → Learn → Study studio**. The personal tutor prioritizes unanswered mistakes in the selected subject, then unfinished lessons, then older practice. Subject, recent lesson IDs and missed questions are stored locally. Choose **Ask about ayah** for the existing offline assistant, which receives the selected passage and your question. Lesson history, transcripts and commentary stay outside the model prompt.
 
 - **Recitation check → Transcript** accepts a reference such as 1:2. Listen to a whole ayah, then recite the displayed group of up to eight words. The Arabic Whisper model used by Ask AI needs its initial download. The microphone stops on a pause, manual finish or the 25-second limit. Word comparison tolerates some spelling variations. Gold indicates an unmatched reference word. Mistakes in speech recognition and spelling can change the results. A teacher should assess pronunciation, timing and Tajweed. The app remembers the most recent section needing review and the last ayah, without storing recordings or transcripts.
 - **Scholarly library** compares [Arabic Al-Mukhtasar 1.0.0 from QuranEnc.com](https://quranenc.com/en/browse/arabic_mokhtasar) with Al-Muyassar, Malayalam Al-Mukhtasar and the annotated Hilali & Khan translation. Search commentary by keyword or enter a verse reference. Switch to Hadith for commentary search or HadeethEnc report IDs. Keyword search shows up to 40 matches. The books are available offline. To rebuild the added edition, place the publisher's Arabic SQLite export in `.runtime/arabic_mokhtasar.sqlite` and run `python3 tool/mukhtasar.py`. Check for publisher updates before redistribution.
 
 ## Duas by occasion
 
-Open **Today → Duas**. Tap **All occasions** to jump to a group, or search by title or reference in English, Malayalam or Arabic. Use the Morning and Evening buttons for the existing daily counters. Each entry opens a full offline source with reading, saving and passage-specific questions. Several neighboring verses can form one prayer, so 68 references do not represent 68 separate prayers.
+Open **Home → Duas**. Tap **All occasions** to jump to a group, or search by title or reference in English, Malayalam or Arabic. Use the Morning and Evening buttons for the existing daily counters. Each entry opens a full offline source with reading, saving and passage-specific questions. Several neighboring verses can form one prayer, so 68 references do not represent 68 separate prayers.
 
 The categories draw on [Daily Essential Duas](https://duaandazkar.com/wp-content/uploads/Daily-Essential-Duas.pdf), [Alim daily duas](https://www.alim.org/duas/daily-duas/) and [Alim morning and evening](https://www.alim.org/duas/daily-duas/morning-evening/). The catalogue links to the app’s own Quran and HadeethEnc records. It includes related practices and does not reproduce the entire external collections.
 
 ## Fasting and giving
 
-On **Today**, open **Fasting & giving**. With Ramadan mode active, the card moves under the prayer countdown and reads **Ramadan mode**. Auto follows the adjusted Hijri calendar. Choose On or Off to override it. The 30-day timetable uses the saved location, calculation method and device time zone. Check local times after traveling.
+On **Home**, open **Fasting & giving**. With Ramadan mode active, the card moves under the prayer countdown and reads **Ramadan mode**. Auto follows the adjusted Hijri calendar. Choose On or Off to override it. The 30-day timetable uses the saved location, calculation method and device time zone. Check local times after traveling.
 
 - Select a date and mark a fast, a make-up fast, a day to make up or an exemption. Tap the selected option again to clear it. The remaining count is the difference between logged days to make up and logged make-up fasts, floored at zero. It is a personal record.
 - For the annual Zakat estimate, select one currency and enter the eligible asset values, allowable deductions and current local nisab in that currency. The app uses no live prices. Confirm the lunar year before calculating. The estimate uses 2.5% of net eligible wealth when it reaches nisab and rounds to the nearest hundredth. Consult a scholar for eligibility and differences in method. Reference: [Islamic Relief UK Zakat calculator](https://www.islamic-relief.org.uk/giving/islamic-giving/zakat/zakat-calculator/).
@@ -207,7 +207,7 @@ On **Today**, open **Fasting & giving**. With Ramadan mode active, the card move
 
 ## Spiritual growth
 
-Open **Spiritual growth** from Today or Prayers. Tap the five prayer icons to check or undo each prayer. A ring under each weekday shows that day's progress. Tap a date or use the calendar for earlier days. Check-ins are manual and independent of alarms.
+Open **Spiritual growth** from Home or Prayers. Tap the five prayer icons to check or undo each prayer. A ring under each weekday shows that day's progress. Tap a date or use the calendar for earlier days. Check-ins are manual and independent of alarms.
 
 - Add a daily habit with **+**. Tap its name to mark it done. The seven bars show the last week through the selected day. The menu lets you rename or remove a habit while keeping past check-ins.
 - Select one feeling per day. Tap it again to clear it. Use the pencil to write or revise a reflection. Save an empty entry and confirm to delete it. **Journal** searches by date, mood or text. Tap a dated heading to revisit the day.
@@ -219,7 +219,7 @@ Open **Spiritual growth** from Today or Prayers. Tap the five prayer icons to ch
 
 The Arabic typeface chosen in the Quran reader also applies to the daily verse, Duas, Adhkar, Hadith, Arabic tafsir, saved passages and Arabic source excerpts in Ask AI. Each screen keeps its own text size. Words that require unsupported diacritics use the reader’s fallback font.
 
-Open Quran from Today or Ask AI. Search by surah, Arabic name, number or reference such as 2:255. Open a juz, continue from the last visible ayah or use the open-book icon for Mushaf mode. Each surah flows as continuous Arabic with inline ayah numbers. Line breaks adapt to screen width and font size. The header retains the Medina page and juz references.
+Open Quran from Home or Ask AI. Search by surah, Arabic name, number or reference such as 2:255. Open a juz, continue from the last visible ayah or use the open-book icon for Mushaf mode. Each surah flows as continuous Arabic with inline ayah numbers. Line breaks adapt to screen width and font size. The header retains the Medina page and juz references.
 
 - The text icon opens the font previews, size, list and Mushaf modes, reciter and translation choices. List mode can show English and Malayalam together. Expand translator notes or tap Study for the full existing translation and tafsir controls. Synthetic speech there is a reading aid.
 - The down arrow starts hands-free scrolling. Adjust speed with the slider. Tap the text, pause or leave the app to stop. The reader holds the last screen briefly at each boundary, then advances automatically. Android keeps the display awake during auto-scroll. Recitation uses separate ayah following and takes over when playback starts.
@@ -301,3 +301,15 @@ The default downloads use [Xenova MiniLM](https://huggingface.co/Xenova/all-Mini
 Run bash tool/qa/build.sh after unpacking llama.cpp b7300 into .runtime/llama.cpp-b7300 to rebuild the ARM64 JNI library. To run the local generation test on macOS, run bash tool/qa/host.sh, place the verified GGUF at .runtime/qa.gguf and run flutter test --dart-define=LOCAL_QA=true test/generation_test.dart test/mentions_test.dart. This uses the actual offline DB and generator with lexical retrieval. It checks citation matches and format, not the theological correctness of the generated text. To restore the annotation file for tool/align.py, run gzip -dc assets/morphology.gz > .runtime/morphology.txt from this directory. The annotation SHA-256 is a1d12923815341face765083805d2148ed2d9f5cc3f7d6665219d887675d8c46.
 
 A custom HTTPS model mirror can use --dart-define=QA_BASE=https://example.org/model for the optional weights. The expected filename is Qwen3-1.7B-Q4_K_M.gguf. All downloads verify the pinned size and SHA-256. No inference requests leave the device.
+
+## AdMob
+
+Android and iOS always use the registered app IDs for consent messages. Ad unit selection and interruption limits live in `lib/ad_config.dart`. Debug and profile always use Google's demo units. Standard release builds use live units.
+
+- Run `flutter run --release --dart-define=TEST_ADS=true` for release QA. Never click live ads.
+- Add `--dart-define=ADS_ENABLED=false` to suppress all ad requests or `--dart-define=APP_OPEN_ADS=false` to suppress cold-start ads.
+- A shared adaptive banner sits below the app and playback controls after setup. It hides on the Home dashboard, for dialogs, the keyboard and Quran reading, topics, tafsir and recitation. Live and the study library manage the banner per tab so the Quran player and tafsir stay clear. Live broadcasts, Live radio and active video exports use Google’s small native template. Failed requests leave the content available.
+- App open is eligible from launch four, only during the existing splash and at least 24 hours after any full-screen ad. Quizzes can show an interstitial on Done after three full rounds from launch two onward, with a shared 20-minute cooldown. No ad is awaited for navigation.
+- At the bottom of Ask AI, completing an optional rewarded ad pauses all ads locally for one hour. Configure the rewarded units to match that benefit. Required UMP privacy options also appear here.
+- Before publishing, configure and test regional messages in AdMob Privacy & messaging, verify the target audience and appropriate category blocking, and update the privacy policy and store data disclosures. Requests use non-personalized ads with a G content rating. The app supplies no reading, worship, search or location data to ad requests.
+- Test on both platforms using demo units. Check consent and revocation, airplane mode, narrow screens and rotation, backgrounding, dismissing a reward early, and restarting after earning a reward. Review ad reports and retention before adjusting limits.

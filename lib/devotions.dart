@@ -1,34 +1,35 @@
 part of 'daily.dart';
 
+const dailyAyahs = [
+  (94, 5),
+  (20, 114),
+  (2, 201),
+  (55, 13),
+  (93, 5),
+  (94, 6),
+  (2, 152),
+  (13, 28),
+  (26, 80),
+  (53, 39),
+  (87, 17),
+  (97, 3),
+  (3, 8),
+  (23, 118),
+  (71, 10),
+  (15, 98),
+  (51, 56),
+  (55, 60),
+  (19, 96),
+  (17, 24),
+  (20, 25),
+];
+
 extension _Devotions on _DailyState {
   Widget verse() {
-    const refs = [
-      (94, 5),
-      (20, 114),
-      (2, 201),
-      (55, 13),
-      (93, 5),
-      (94, 6),
-      (2, 152),
-      (13, 28),
-      (26, 80),
-      (53, 39),
-      (87, 17),
-      (97, 3),
-      (3, 8),
-      (23, 118),
-      (71, 10),
-      (15, 98),
-      (51, 56),
-      (55, 60),
-      (19, 96),
-      (17, 24),
-      (20, 25),
-    ];
     final day =
         DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
         86400000;
-    final ref = refs[day % refs.length];
+    final ref = dailyAyahs[day % dailyAyahs.length];
     return panel(
       Padding(
         padding: const EdgeInsets.all(19),
@@ -64,26 +65,7 @@ extension _Devotions on _DailyState {
                       color: context.colors.primary,
                       size: 21,
                     ),
-                    onPressed: () async {
-                      final rows = await widget.corpus!.ref(ref.$1, ref.$2);
-                      if (!mounted) return;
-                      if (rows.isEmpty) {
-                        return message(strings.libraryUnavailable);
-                      }
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => VerseStory(
-                            verse: rows.first,
-                            corpus: widget.corpus!,
-                            initialFont: prefs == null
-                                ? 'QPCHafs'
-                                : savedReadingFont(prefs!),
-                            language: lang,
-                            voice: prefs?.getInt('q.voice') ?? 0,
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: () => shareAyah(ref),
                   ),
                 Icon(
                   Icons.chevron_right,
@@ -110,6 +92,26 @@ extension _Devotions on _DailyState {
         ),
       ),
       tap: () => detail(strings.quran, ref, 0, ''),
+    );
+  }
+
+  Future<void> shareAyah((int, int) ref) async {
+    final corpus = widget.corpus;
+    if (corpus == null) return message(strings.libraryUnavailable);
+    final rows = await corpus.ref(ref.$1, ref.$2);
+    if (!mounted) return;
+    if (rows.isEmpty) return message(strings.libraryUnavailable);
+    widget.stop();
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VerseStory(
+          verse: rows.first,
+          corpus: corpus,
+          initialFont: prefs == null ? 'QPCHafs' : savedReadingFont(prefs!),
+          language: lang,
+          voice: prefs?.getInt('q.voice') ?? 0,
+        ),
+      ),
     );
   }
 
@@ -162,6 +164,7 @@ extension _Devotions on _DailyState {
           ],
         ),
       ),
+      settings: rows.first.quran ? const WithoutAppBanner() : null,
     );
   }
 

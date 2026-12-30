@@ -1,0 +1,45 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_quran">
+    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="vertical" android:paddingHorizontal="18dp" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/choose" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_vertical" android:minHeight="48dp">
+                <TextView android:id="@+id/heading" style="@style/WidgetLabel" android:text="@string/widget_quran" android:letterSpacing=".06"/>
+                <TextView android:id="@+id/chapter" style="@style/WidgetLabel"
+                    android:text="1. Al-Faatiha ▾" android:textColor="#FFFFFF" android:textSize="18sp" android:fontFamily="serif"/>
+                <TextView android:id="@+id/track" style="@style/WidgetLabel" android:textColor="#D6E9DE" android:textSize="12sp"
+                    android:textStyle="normal" android:text="Mishary Alafasy" android:layout_marginTop="3dp"/>
+            </LinearLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center_vertical">
+                <ImageButton android:id="@+id/previous" android:layout_width="40dp" android:layout_height="48dp"
+                    android:background="@android:color/transparent" android:src="@drawable/widget_previous" android:contentDescription="Previous surah"/>
+                <ImageButton android:id="@+id/play" android:layout_width="46dp" android:layout_height="46dp"
+                    android:background="@drawable/widget_action" android:padding="9dp" android:src="@drawable/widget_play" android:contentDescription="Play"/>
+                <ImageButton android:id="@+id/next" android:layout_width="40dp" android:layout_height="48dp"
+                    android:background="@android:color/transparent" android:src="@drawable/widget_next" android:contentDescription="Next surah"/>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="32dp"
+            android:gravity="center_vertical" android:paddingHorizontal="16dp" android:background="#DE002520"
+            android:layoutDirection="ltr">
+            <TextView android:id="@+id/elapsed" style="@style/WidgetLabel" android:text="0:00"
+                android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#FFF5DF"/>
+            <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="5dp"
+                android:layout_marginHorizontal="10dp" android:indeterminate="false"
+                android:progressDrawable="@drawable/widget_progress"/>
+            <TextView android:id="@+id/remaining" style="@style/WidgetLabel" android:text="−0:00"
+                android:fontFamily="sans-serif-medium" android:textSize="12sp" android:textColor="#FFF5DF"/>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/picker" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:background="#E6002924" android:visibility="gone" android:paddingHorizontal="15dp">
+        <TextView android:id="@+id/close_picker" style="@style/WidgetLabel" android:layout_width="match_parent"
+            android:layout_height="36dp" android:gravity="center_vertical" android:text="‹   Surahs"/>
+        <ListView android:id="@+id/surahs" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:divider="#26FFFFFF" android:dividerHeight="1dp"/>
+    </LinearLayout>
+</FrameLayout>

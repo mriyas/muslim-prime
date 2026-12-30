@@ -36,6 +36,20 @@ extension _SeasonLink on _DailyState {
     final detail = times == null
         ? strings.ramadanRamadanZakatCharity
         : _fastingTimesLabel(strings, times.$1, times.$2);
+    Future<void> open() async {
+      final p = prefs ?? await SharedPreferences.getInstance();
+      if (mounted) await page(seasonTitle, (_) => _Season(this, p));
+    }
+
+    if (!active) {
+      return _homeCard(
+        palette: _TilePalette.midnight,
+        title: label,
+        detail: detail,
+        icon: Icons.nights_stay_rounded,
+        tap: open,
+      );
+    }
     final content = Padding(
       padding: const EdgeInsets.all(17),
       child: Row(
@@ -43,10 +57,7 @@ extension _SeasonLink on _DailyState {
           Container(
             width: 50,
             height: 50,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: active ? gold : const Color(0xffffefd0),
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: gold),
             child: const Icon(
               Icons.nights_stay_rounded,
               color: Color(0xff895718),
@@ -58,38 +69,17 @@ extension _SeasonLink on _DailyState {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: titleStyle.copyWith(
-                    color: active ? Colors.white : context.colors.onSurface,
-                  ),
-                ),
+                Text(label, style: titleStyle.copyWith(color: Colors.white)),
                 const SizedBox(height: 4),
-                Text(
-                  detail,
-                  style: TextStyle(
-                    color: active ? gold : context.colors.onSurfaceVariant,
-                    fontSize: 13,
-                  ),
-                ),
+                Text(detail, style: TextStyle(color: gold, fontSize: 13)),
               ],
             ),
           ),
-          Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 16,
-            color: active ? gold : context.colors.primary,
-          ),
+          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: gold),
         ],
       ),
     );
-    return panel(
-      active ? PatternBanner(child: content) : content,
-      tap: () async {
-        final p = prefs ?? await SharedPreferences.getInstance();
-        if (mounted) await page(seasonTitle, (_) => _Season(this, p));
-      },
-    );
+    return panel(PatternBanner(child: content), tap: open);
   }
 }
 
@@ -411,7 +401,6 @@ class _SeasonState extends State<_Season> {
                                 child: time == null
                                     ? const Center(child: Text('—'))
                                     : _prayerTime(
-                                        context,
                                         time,
                                         style: TextStyle(
                                           color: i == 0
@@ -422,9 +411,6 @@ class _SeasonState extends State<_Season> {
                                             FontFeature.tabularFigures(),
                                           ],
                                         ),
-                                        periodColor: i == 0
-                                            ? gold
-                                            : context.colors.primary,
                                       ),
                               ),
                           ],

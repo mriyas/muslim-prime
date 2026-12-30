@@ -1,0 +1,14 @@
+<resources>
+    <string name="widget_prayers">Prayer times</string>
+    <string name="widget_quran">Play Quran</string>
+    <string name="widget_ayah">Today’s ayah</string>
+    <style name="WidgetLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#FFE0A0</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

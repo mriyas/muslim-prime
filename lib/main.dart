@@ -5,15 +5,18 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ads.dart';
 import 'app_language.dart';
 import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'assistant.dart';
 import 'corpus.dart';
 import 'daily.dart';
+import 'introduction.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'languages.dart';
 import 'launch_splash.dart';
+import 'live.dart';
 import 'localized_content.dart';
 import 'mentions.dart';
 import 'model.dart';
@@ -25,13 +28,21 @@ import 'voice.dart';
 
 part 'studio.dart';
 
-void main() => runApp(const Prime(showSplash: true));
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const Prime(showSplash: true, showIntroduction: true));
+}
 
 class Prime extends StatefulWidget {
   final bool download;
-  final bool showSplash;
+  final bool showSplash, showIntroduction;
 
-  const Prime({super.key, this.download = true, this.showSplash = false});
+  const Prime({
+    super.key,
+    this.download = true,
+    this.showSplash = false,
+    this.showIntroduction = false,
+  });
 
   @override
   State<Prime> createState() => _PrimeState();
@@ -40,27 +51,105 @@ class Prime extends StatefulWidget {
 class _PrimeState extends State<Prime> {
   AppLanguage language = AppLanguage.english;
 
+  final banners = BannerNavigation();
+
+  @override
+  void dispose() {
+    banners.dispose();
+    super.dispose();
+  }
+
+  SharedPreferences? preferences;
+  late bool ready = !widget.showIntroduction;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ready) restoreSetup();
+  }
+
+  Future<void> restoreSetup() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = AppLanguage.restore(prefs);
+    if (!saved.available) {
+      await prefs.setString(AppLanguage.preference, AppLanguage.english.code);
+    }
+    if (!mounted) return;
+    setState(() {
+      preferences = prefs;
+      language = saved.available ? saved : AppLanguage.english;
+      ready = prefs.getBool(Introduction.completionKey) ?? false;
+    });
+    if (ready) startAds();
+  }
+
+  void startAds() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ads.start();
+    });
+  }
+
+  void selectLanguage(AppLanguage value) => setState(() => language = value);
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     locale: language.locale,
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     debugShowCheckedModeBanner: false,
+    navigatorObservers: [banners],
     builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBars(Theme.of(context).brightness),
       child: ArabicFontScope(
-        child: widget.showSplash ? LaunchSplash(child: child!) : child!,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([banners.visible, ads]),
+          child: LiveHost(
+            child: widget.showSplash ? LaunchSplash(child: child!) : child!,
+          ),
+          builder: (context, content) {
+            final show = ready && banners.visible.value;
+            // The navigation bar and the banner share one system inset.
+            return ColoredBox(
+              color: Theme.of(context).colorScheme.surface,
+              child: SafeArea(
+                top: false,
+                left: false,
+                right: false,
+                bottom: show && ads.displaySlots,
+                child: Column(
+                  children: [
+                    Expanded(child: content!),
+                    if (show) const AdSlot.banner(),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     ),
     title: 'Muslim Prime',
     theme: primeTheme(Brightness.light),
     darkTheme: primeTheme(Brightness.dark),
     themeMode: ThemeMode.system,
-    home: Home(
-      download: widget.download,
-      language: language,
-      onLanguage: (value) => setState(() => language = value),
-    ),
+    home: !ready
+        ? preferences == null
+              ? const Scaffold()
+              : Introduction(
+                  prefs: preferences!,
+                  language: language,
+                  onLanguage: selectLanguage,
+                  onDone: () {
+                    setState(() => ready = true);
+                    startAds();
+                  },
+                )
+        : Home(
+            onDashboardChanged: banners.dashboardChanged,
+            download: widget.download,
+            language: language,
+            onLanguage: selectLanguage,
+          ),
   );
 }
 
@@ -69,11 +158,13 @@ class Home extends StatefulWidget {
 
   final AppLanguage language;
   final ValueChanged<AppLanguage>? onLanguage;
+  final ValueChanged<bool>? onDashboardChanged;
   const Home({
     super.key,
     required this.download,
     this.language = AppLanguage.english,
     this.onLanguage,
+    this.onDashboardChanged,
   });
 
   @override
@@ -98,7 +189,10 @@ class _HomeState extends State<Home> {
     if (!mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => _PassageDesk(this, source)),
+      MaterialPageRoute<void>(
+        settings: source.quran ? const WithoutAppBanner() : null,
+        builder: (_) => _PassageDesk(this, source),
+      ),
     );
     await stop();
   }
@@ -485,6 +579,7 @@ class _HomeState extends State<Home> {
     await Navigator.push(
       context,
       MaterialPageRoute(
+        settings: n == 0 ? null : const WithoutAppBanner(),
         builder: (_) =>
             Reader(corpus!, lang, n, speak, stop, ask: focusPassage),
       ),
@@ -499,6 +594,7 @@ class _HomeState extends State<Home> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: const WithoutAppBanner(),
         builder: (_) => QuranLibrary(
           corpus!,
           lang,
@@ -706,6 +802,7 @@ class _HomeState extends State<Home> {
     final rows = examples.where((r) => filter == 0 || r.$1 == (filter == 1));
     return Daily(
       key: dailyKey,
+      onDashboardChanged: widget.onDashboardChanged,
       voicePath: () => busy ? null : speechPath,
       tasbeehModel: Platform.isAndroid && widget.download
           ? _tasbeehModel
@@ -720,6 +817,7 @@ class _HomeState extends State<Home> {
       stop: stop,
       onLanguage: busy ? null : changeLanguage,
       quran: chaptersSheet,
+      homeWidgets: Platform.isAndroid,
       hadith: () => browse(0),
       recording: recording,
     );
@@ -1177,6 +1275,7 @@ class _HomeState extends State<Home> {
                           ),
                         ],
                       ),
+                      const AdOptions(),
                     ],
                   ),
                 ),

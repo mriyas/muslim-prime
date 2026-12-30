@@ -1,0 +1,458 @@
+[
+  {
+    "name": "Al-Faatiha",
+    "count": 7
+  },
+  {
+    "name": "Al-Baqara",
+    "count": 286
+  },
+  {
+    "name": "Aal-i-Imraan",
+    "count": 200
+  },
+  {
+    "name": "An-Nisaa",
+    "count": 176
+  },
+  {
+    "name": "Al-Maaida",
+    "count": 120
+  },
+  {
+    "name": "Al-An'aam",
+    "count": 165
+  },
+  {
+    "name": "Al-A'raaf",
+    "count": 206
+  },
+  {
+    "name": "Al-Anfaal",
+    "count": 75
+  },
+  {
+    "name": "At-Tawba",
+    "count": 129
+  },
+  {
+    "name": "Yunus",
+    "count": 109
+  },
+  {
+    "name": "Hud",
+    "count": 123
+  },
+  {
+    "name": "Yusuf",
+    "count": 111
+  },
+  {
+    "name": "Ar-Ra'd",
+    "count": 43
+  },
+  {
+    "name": "Ibrahim",
+    "count": 52
+  },
+  {
+    "name": "Al-Hijr",
+    "count": 99
+  },
+  {
+    "name": "An-Nahl",
+    "count": 128
+  },
+  {
+    "name": "Al-Israa",
+    "count": 111
+  },
+  {
+    "name": "Al-Kahf",
+    "count": 110
+  },
+  {
+    "name": "Maryam",
+    "count": 98
+  },
+  {
+    "name": "Taa-Haa",
+    "count": 135
+  },
+  {
+    "name": "Al-Anbiyaa",
+    "count": 112
+  },
+  {
+    "name": "Al-Hajj",
+    "count": 78
+  },
+  {
+    "name": "Al-Muminoon",
+    "count": 118
+  },
+  {
+    "name": "An-Noor",
+    "count": 64
+  },
+  {
+    "name": "Al-Furqaan",
+    "count": 77
+  },
+  {
+    "name": "Ash-Shu'araa",
+    "count": 227
+  },
+  {
+    "name": "An-Naml",
+    "count": 93
+  },
+  {
+    "name": "Al-Qasas",
+    "count": 88
+  },
+  {
+    "name": "Al-Ankaboot",
+    "count": 69
+  },
+  {
+    "name": "Ar-Room",
+    "count": 60
+  },
+  {
+    "name": "Luqman",
+    "count": 34
+  },
+  {
+    "name": "As-Sajda",
+    "count": 30
+  },
+  {
+    "name": "Al-Ahzaab",
+    "count": 73
+  },
+  {
+    "name": "Saba",
+    "count": 54
+  },
+  {
+    "name": "Faatir",
+    "count": 45
+  },
+  {
+    "name": "Yaseen",
+    "count": 83
+  },
+  {
+    "name": "As-Saaffaat",
+    "count": 182
+  },
+  {
+    "name": "Saad",
+    "count": 88
+  },
+  {
+    "name": "Az-Zumar",
+    "count": 75
+  },
+  {
+    "name": "Al-Ghaafir",
+    "count": 85
+  },
+  {
+    "name": "Fussilat",
+    "count": 54
+  },
+  {
+    "name": "Ash-Shura",
+    "count": 53
+  },
+  {
+    "name": "Az-Zukhruf",
+    "count": 89
+  },
+  {
+    "name": "Ad-Dukhaan",
+    "count": 59
+  },
+  {
+    "name": "Al-Jaathiya",
+    "count": 37
+  },
+  {
+    "name": "Al-Ahqaf",
+    "count": 35
+  },
+  {
+    "name": "Muhammad",
+    "count": 38
+  },
+  {
+    "name": "Al-Fath",
+    "count": 29
+  },
+  {
+    "name": "Al-Hujuraat",
+    "count": 18
+  },
+  {
+    "name": "Qaaf",
+    "count": 45
+  },
+  {
+    "name": "Adh-Dhaariyat",
+    "count": 60
+  },
+  {
+    "name": "At-Tur",
+    "count": 49
+  },
+  {
+    "name": "An-Najm",
+    "count": 62
+  },
+  {
+    "name": "Al-Qamar",
+    "count": 55
+  },
+  {
+    "name": "Ar-Rahmaan",
+    "count": 78
+  },
+  {
+    "name": "Al-Waaqia",
+    "count": 96
+  },
+  {
+    "name": "Al-Hadid",
+    "count": 29
+  },
+  {
+    "name": "Al-Mujaadila",
+    "count": 22
+  },
+  {
+    "name": "Al-Hashr",
+    "count": 24
+  },
+  {
+    "name": "Al-Mumtahana",
+    "count": 13
+  },
+  {
+    "name": "As-Saff",
+    "count": 14
+  },
+  {
+    "name": "Al-Jumu'a",
+    "count": 11
+  },
+  {
+    "name": "Al-Munaafiqoon",
+    "count": 11
+  },
+  {
+    "name": "At-Taghaabun",
+    "count": 18
+  },
+  {
+    "name": "At-Talaaq",
+    "count": 12
+  },
+  {
+    "name": "At-Tahrim",
+    "count": 12
+  },
+  {
+    "name": "Al-Mulk",
+    "count": 30
+  },
+  {
+    "name": "Al-Qalam",
+    "count": 52
+  },
+  {
+    "name": "Al-Haaqqa",
+    "count": 52
+  },
+  {
+    "name": "Al-Ma'aarij",
+    "count": 44
+  },
+  {
+    "name": "Nooh",
+    "count": 28
+  },
+  {
+    "name": "Al-Jinn",
+    "count": 28
+  },
+  {
+    "name": "Al-Muzzammil",
+    "count": 20
+  },
+  {
+    "name": "Al-Muddaththir",
+    "count": 56
+  },
+  {
+    "name": "Al-Qiyaama",
+    "count": 40
+  },
+  {
+    "name": "Al-Insaan",
+    "count": 31
+  },
+  {
+    "name": "Al-Mursalaat",
+    "count": 50
+  },
+  {
+    "name": "An-Naba",
+    "count": 40
+  },
+  {
+    "name": "An-Naazi'aat",
+    "count": 46
+  },
+  {
+    "name": "Abasa",
+    "count": 42
+  },
+  {
+    "name": "At-Takwir",
+    "count": 29
+  },
+  {
+    "name": "Al-Infitaar",
+    "count": 19
+  },
+  {
+    "name": "Al-Mutaffifin",
+    "count": 36
+  },
+  {
+    "name": "Al-Inshiqaaq",
+    "count": 25
+  },
+  {
+    "name": "Al-Burooj",
+    "count": 22
+  },
+  {
+    "name": "At-Taariq",
+    "count": 17
+  },
+  {
+    "name": "Al-A'laa",
+    "count": 19
+  },
+  {
+    "name": "Al-Ghaashiya",
+    "count": 26
+  },
+  {
+    "name": "Al-Fajr",
+    "count": 30
+  },
+  {
+    "name": "Al-Balad",
+    "count": 20
+  },
+  {
+    "name": "Ash-Shams",
+    "count": 15
+  },
+  {
+    "name": "Al-Lail",
+    "count": 21
+  },
+  {
+    "name": "Ad-Dhuhaa",
+    "count": 11
+  },
+  {
+    "name": "Ash-Sharh",
+    "count": 8
+  },
+  {
+    "name": "At-Tin",
+    "count": 8
+  },
+  {
+    "name": "Al-Alaq",
+    "count": 19
+  },
+  {
+    "name": "Al-Qadr",
+    "count": 5
+  },
+  {
+    "name": "Al-Bayyina",
+    "count": 8
+  },
+  {
+    "name": "Az-Zalzala",
+    "count": 8
+  },
+  {
+    "name": "Al-Aadiyaat",
+    "count": 11
+  },
+  {
+    "name": "Al-Qaari'a",
+    "count": 11
+  },
+  {
+    "name": "At-Takaathur",
+    "count": 8
+  },
+  {
+    "name": "Al-Asr",
+    "count": 3
+  },
+  {
+    "name": "Al-Humaza",
+    "count": 9
+  },
+  {
+    "name": "Al-Fil",
+    "count": 5
+  },
+  {
+    "name": "Quraish",
+    "count": 4
+  },
+  {
+    "name": "Al-Maa'un",
+    "count": 7
+  },
+  {
+    "name": "Al-Kawthar",
+    "count": 3
+  },
+  {
+    "name": "Al-Kaafiroon",
+    "count": 6
+  },
+  {
+    "name": "An-Nasr",
+    "count": 3
+  },
+  {
+    "name": "Al-Masad",
+    "count": 5
+  },
+  {
+    "name": "Al-Ikhlaas",
+    "count": 4
+  },
+  {
+    "name": "Al-Falaq",
+    "count": 5
+  },
+  {
+    "name": "An-Naas",
+    "count": 6
+  }
+]

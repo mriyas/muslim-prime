@@ -19,6 +19,9 @@ enum AppLanguage {
   const AppLanguage(this.code, this.label, [this.content]);
   final String code, label;
   final ContentLanguage? content;
+  bool get available => this == english || this == malayalam;
+  String get inProgress =>
+      this == malayalam ? 'തയ്യാറാക്കുന്നു' : 'In progress';
   int get contentIndex => (content ?? ContentLanguage.en).index;
   Locale get locale => Locale(code);
   AppLocalizations get strings =>
@@ -65,7 +68,16 @@ class LanguagePicker extends StatelessWidget {
         for (final item in AppLanguage.values)
           DropdownMenuItem(
             value: item.index,
-            child: Text(item.label, style: const TextStyle(fontSize: 14)),
+            enabled: item.available,
+            child: Text(
+              item.available
+                  ? item.label
+                  : '${item.label} · ${language.inProgress}',
+              style: TextStyle(
+                fontSize: 14,
+                color: item.available ? null : Theme.of(context).disabledColor,
+              ),
+            ),
           ),
       ],
       onChanged: onChanged == null

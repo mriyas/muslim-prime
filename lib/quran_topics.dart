@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ads.dart';
 import 'app_language.dart';
 import 'app_theme.dart';
 import 'corpus.dart';
@@ -56,6 +57,7 @@ class _QuranTopicsState extends State<QuranTopics> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: const WithoutAppBanner(),
         builder: (_) => _TopicPage(topic, widget, edition),
       ),
     );

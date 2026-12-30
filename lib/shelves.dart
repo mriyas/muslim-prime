@@ -221,6 +221,15 @@ class _ShelvesState extends State<_Shelves> {
   @override
   Widget build(BuildContext context) {
     final strings = h.strings;
+    return Column(
+      children: [
+        Expanded(child: results(strings)),
+        if (hadith) const AdSlot.banner(),
+      ],
+    );
+  }
+
+  Widget results(AppLocalizations strings) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [

@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_ayah" android:paddingLeft="22dp"
+    android:paddingRight="56dp" android:paddingVertical="12dp">
+    <TextView android:id="@+id/heading" style="@style/WidgetLabel" android:textColor="#855118" android:letterSpacing=".06" android:text="@string/widget_ayah"/>
+    <TextView android:id="@+id/verse" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:gravity="center_vertical" android:textColor="#102E48" android:fontFamily="serif"
+        android:textSize="19sp" android:ellipsize="end" android:text="Muslim Prime"/>
+    <TextView android:id="@+id/share" style="@style/WidgetLabel" android:text="Share"
+        android:gravity="center" android:minHeight="36dp" android:minWidth="84dp" android:background="@drawable/widget_share" android:textColor="#FFF4CD"/>
+</LinearLayout>

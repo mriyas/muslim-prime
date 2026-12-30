@@ -7,6 +7,7 @@ import 'package:adhan/adhan.dart';
 import 'package:clock/clock.dart' show clock;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:just_audio/just_audio.dart';
@@ -15,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'adhan_library.dart';
 import 'adhan_sound.dart';
+import 'ads.dart';
 import 'app_language.dart';
 import 'app_theme.dart';
 import 'arabic_font.dart';
@@ -30,6 +32,7 @@ import 'history.dart';
 import 'journey_data.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'lessons.dart';
+import 'live.dart';
 import 'localized_content.dart';
 import 'masbooq.dart';
 import 'ornament.dart';
@@ -54,6 +57,7 @@ part 'daily_challenge.dart';
 part 'devotions.dart';
 part 'fiqh.dart';
 part 'growth.dart';
+part 'home_widgets.dart';
 part 'journey.dart';
 part 'learning.dart';
 part 'masbooq_guide.dart';
@@ -71,6 +75,26 @@ part 'tasbeeh_screen.dart';
 part 'worship.dart';
 part 'worship_steps.dart';
 
+enum _TilePalette {
+  emerald(Color(0xff147263), Color(0xff073a36)),
+  lapis(Color(0xff205c85), Color(0xff102d54)),
+  amethyst(Color(0xff694880), Color(0xff38264e)),
+  jade(Color(0xff187056), Color(0xff093e36)),
+  copper(Color(0xff95502f), Color(0xff50291e)),
+  turquoise(Color(0xff106e7b), Color(0xff103744)),
+  rose(Color(0xff8f4164), Color(0xff4e243c)),
+  sapphire(Color(0xff335f91), Color(0xff172e54)),
+  olive(Color(0xff546f40), Color(0xff233e2b)),
+  indigo(Color(0xff4b5697), Color(0xff272b5a)),
+  saffron(Color(0xff935d20), Color(0xff57340f)),
+  midnight(Color(0xff414a80), Color(0xff1e2247)),
+  garnet(Color(0xff893d46), Color(0xff471c2a));
+
+  const _TilePalette(this.highlight, this.base);
+  final Color highlight;
+  final Color base;
+}
+
 const titleStyle = TextStyle(
   fontSize: 19,
   fontWeight: FontWeight.w700,
@@ -80,10 +104,8 @@ const gap = SizedBox(height: 16);
 const bridge = MethodChannel('prime/daily');
 
 Widget _prayerTime(
-  BuildContext context,
   DateTime time, {
   TextStyle style = titleStyle,
-  Color? periodColor,
   double periodSize = 12,
   bool stacked = false,
 }) => Text.rich(
@@ -93,7 +115,6 @@ Widget _prayerTime(
       TextSpan(
         text: '${stacked ? '\n' : ' '}${clockPeriod(time)}',
         style: TextStyle(
-          color: periodColor ?? context.colors.primary,
           fontSize: periodSize,
           fontWeight: FontWeight.w800,
           letterSpacing: .4,
@@ -119,6 +140,7 @@ class Daily extends StatefulWidget {
     await home.page(
       home.strings.dailyRecitationCheck,
       (_) => _Academy(home, prefs, recitation: id, session: session),
+      settings: const WithoutAppBanner(),
     );
   }
 
@@ -132,6 +154,8 @@ class Daily extends StatefulWidget {
   final Speaker speak;
   final ValueChanged<Passage>? ask;
   final VoidCallback stop, quran, hadith;
+  final bool homeWidgets;
+  final ValueChanged<bool>? onDashboardChanged;
   final ValueChanged<AppLanguage>? onLanguage;
   final bool recording;
   final PrayerGeocoder geocoder;
@@ -150,6 +174,8 @@ class Daily extends StatefulWidget {
     required this.stop,
     required this.onLanguage,
     required this.quran,
+    this.homeWidgets = false,
+    this.onDashboardChanged,
     required this.hadith,
     required this.recording,
   });
@@ -190,12 +216,16 @@ class _DailyState extends State<Daily> {
   String get evening => strings.evening;
   String get settings => strings.settings;
 
-  // Resolve only when a location label is shown. Share the request across
-  // the timetable, settings and live compass without storing the address.
+  // Reuse the confirmed tutorial name offline in the selected language.
   Future<String?>? get placeName {
-    if (point == null || !showPlaceName || !widget.geocoder.available) {
-      return null;
+    if (point == null || !showPlaceName) return null;
+    final saved = prefs?.getStringList('prayerPlace');
+    if (saved != null &&
+        saved.length == 2 &&
+        saved.first == selectedLanguage.code) {
+      return _placeName ??= Future.value(saved.last);
     }
+    if (!widget.geocoder.available) return null;
     return _placeName ??= widget.geocoder.lookup(point!, lang);
   }
 
@@ -257,6 +287,11 @@ class _DailyState extends State<Daily> {
   @override
   void initState() {
     super.initState();
+    if (widget.homeWidgets) {
+      widgetBridge.setMethodCallHandler((call) async {
+        if (call.method == 'widgetReady') await handleWidget();
+      });
+    }
     restore();
     lifecycle = AppLifecycleListener(
       onResume: () {
@@ -283,6 +318,7 @@ class _DailyState extends State<Daily> {
 
   @override
   void dispose() {
+    if (widget.homeWidgets) widgetBridge.setMethodCallHandler(null);
     lifecycle.dispose();
     ticker.cancel();
     super.dispose();
@@ -309,12 +345,18 @@ class _DailyState extends State<Daily> {
     if (!p.containsKey(AppLanguage.preference) && p.containsKey('lang')) {
       await p.setString(AppLanguage.preference, saved.code);
     }
+    refreshWidgets();
     await sync();
   }
 
   @override
   void didUpdateWidget(Daily old) {
     super.didUpdateWidget(old);
+    if (old.corpus != widget.corpus ||
+        old.lang != lang ||
+        widget.language != old.language) {
+      refreshWidgets();
+    }
     if (lang != old.lang || widget.geocoder != old.geocoder) {
       _placeName = null;
     }
@@ -336,10 +378,12 @@ class _DailyState extends State<Daily> {
                 lead,
                 names: strings.prayerLabels,
                 rtl: dir == TextDirection.rtl,
+                includeToday: true,
               ) ??
               [],
         ),
         'sound': sound,
+        'nextLabel': strings.nextPrayer,
         'openPrime': strings.openPrime,
         'adhanLabel': strings.notificationAdhan,
         'stopLabel': strings.stopAudio,
@@ -364,10 +408,12 @@ class _DailyState extends State<Daily> {
     String name,
     WidgetBuilder body, {
     TextStyle style = titleStyle,
+    RouteSettings? settings,
   }) async {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
+        settings: settings,
         builder: (c) => Directionality(
           textDirection: dir,
           child: Scaffold(
@@ -401,41 +447,42 @@ class _DailyState extends State<Daily> {
       child: InkWell(onTap: tap, child: child),
     ),
   );
-  Widget tool(
-    String name,
-    IconData icon,
-    VoidCallback open,
-    Color bg,
-    Color fg,
-  ) => Expanded(
-    child: InkWell(
-      onTap: open,
-      borderRadius: BorderRadius.circular(16),
-      child: Column(
-        children: [
-          Container(
-            width: 57,
-            height: 57,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Icon(icon, color: fg, size: 27),
+  Widget tool(String name, IconData icon, VoidCallback open, Color accent) =>
+      Expanded(
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            children: [
+              Container(
+                width: 57,
+                height: 57,
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    context.colors.brightness == Brightness.dark
+                        ? Colors.black
+                        : Colors.white,
+                    accent,
+                    .24,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Icon(icon, color: accent, size: 27),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: context.colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: context.colors.onSurface,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
   Widget get language => LanguagePicker(
     selectedLanguage,
     widget.onLanguage,
@@ -494,146 +541,186 @@ class _DailyState extends State<Daily> {
     final remaining = next?.$2.difference(now);
     final names = strings.prayerLabels;
     final target = next?.$1;
-    return panel(
-      Column(
-        children: [
-          CustomPaint(
-            painter: Skyline(dir == TextDirection.rtl),
-            child: Container(
-              alignment: AlignmentDirectional.centerStart,
-              constraints: const BoxConstraints(minHeight: 202),
-              padding: const EdgeInsets.all(21),
-              child: FractionallySizedBox(
-                widthFactor: .61,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      strings.nextPrayer,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: gold,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: selectedLanguage == AppLanguage.english
-                            ? 1.8
-                            : 0,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (next == null) ...[
-                      Text(
-                        point == null
-                            ? strings.prayerTimes
-                            : strings.dailyTimesUnavailable,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          height: 1.15,
-                        ),
-                      ),
-                      gap,
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: gold,
-                          foregroundColor: pine,
-                          padding: const EdgeInsets.symmetric(horizontal: 13),
-                        ),
-                        onPressed: configure,
-                        icon: const Icon(Icons.location_on_outlined, size: 17),
-                        label: Text(locate),
-                      ),
-                    ] else ...[
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          names[next.$1],
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 37,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -1,
-                          ),
-                        ),
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _prayerTime(
-                          context,
-                          next.$2,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                          ),
-                          periodColor: gold,
-                          periodSize: 16,
-                        ),
-                      ),
-                      gap,
+    final scene = PrayerScene.forPrayer(target);
+    final base = scene.base;
+    final accent = scene.accent;
+    final content = Container(
+      alignment: AlignmentDirectional.centerStart,
+      constraints: const BoxConstraints(minHeight: 202),
+      padding: const EdgeInsets.all(21),
+      child: FractionallySizedBox(
+        widthFactor: .61,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              strings.nextPrayer,
+              style: TextStyle(
+                fontSize: 12,
+                color: accent,
+                fontWeight: FontWeight.w700,
+                letterSpacing: selectedLanguage == AppLanguage.english
+                    ? 1.8
+                    : 0,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (next == null) ...[
+              Text(
+                point == null
+                    ? strings.prayerTimes
+                    : strings.dailyTimesUnavailable,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                ),
+              ),
+              gap,
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: gold,
+                  foregroundColor: pine,
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                ),
+                onPressed: configure,
+                icon: const Icon(Icons.location_on_outlined, size: 17),
+                label: Text(locate),
+              ),
+            ] else ...[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  names[next.$1],
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 37,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1,
+                  ),
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _prayerTime(
+                  next.$2,
+                  style: const TextStyle(color: Colors.white, fontSize: 24),
+                  periodSize: 16,
+                ),
+              ),
+              gap,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: base.withValues(alpha: .8),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: accent.withValues(alpha: .38)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.timer_outlined, size: 16, color: accent),
+                      const SizedBox(width: 6),
                       Text(
                         '${strings.dailyIn}  ${two(remaining!.inHours)}:${two(remaining.inMinutes % 60)}:${two(remaining.inSeconds % 60)}',
-                        style: const TextStyle(
-                          fontFeatures: [FontFeature.tabularFigures()],
-                          color: gold,
+                        style: TextStyle(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: accent,
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    return Material(
+      color: base,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: accent.withValues(alpha: .3)),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => select(1),
+        child: Column(
+          children: [
+            CustomPaint(
+              painter: Skyline(dir == TextDirection.rtl, scene),
+              child: content,
+            ),
+            if (times != null) ...[
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: accent.withValues(alpha: .24),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                child: Row(
+                  children: [
+                    for (final i in obligations)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: target == i
+                                ? LinearGradient(
+                                    colors: [
+                                      Color.lerp(accent, Colors.white, .35)!,
+                                      accent,
+                                    ],
+                                  )
+                                : null,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                names[i],
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: target == i ? base : Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: _prayerTime(
+                                  target == i ? next!.$2 : times[i],
+                                  style: TextStyle(
+                                    color: target == i ? base : Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  periodSize: 11,
+                                  stacked: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ),
-          ),
-          if (times != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(9, 0, 9, 15),
-              child: Row(
-                children: [
-                  for (final i in obligations)
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: target == i ? gold : Colors.transparent,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              names[i],
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: target == i ? pine : Colors.white70,
-                              ),
-                            ),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: _prayerTime(
-                                context,
-                                times[i],
-                                style: TextStyle(
-                                  color: target == i ? pine : Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                periodColor: target == i ? pine : gold,
-                                periodSize: 11,
-                                stacked: true,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
-      color: const Color(0xff073e41),
-      tap: () => select(1),
     );
   }
 
@@ -666,6 +753,178 @@ class _DailyState extends State<Daily> {
       ),
     ),
   );
+
+  Widget _homeGrid(List<Widget> cards) => StaggeredGrid.count(
+    crossAxisCount: 2,
+    mainAxisSpacing: 12,
+    crossAxisSpacing: 12,
+    children: [
+      for (final card in cards)
+        StaggeredGridTile.fit(crossAxisCellCount: 1, child: card),
+    ],
+  );
+
+  static const _goldGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xffffedc2), Color(0xfff6cc78)],
+  );
+
+  Widget _goldBadge(
+    _TilePalette palette, {
+    required double size,
+    IconData? icon,
+    Widget? artwork,
+  }) => Container(
+    height: size,
+    width: size,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(size * .35),
+      gradient: _goldGradient,
+      boxShadow: const [
+        BoxShadow(color: Colors.black12, blurRadius: 8, offset: Offset(0, 3)),
+      ],
+    ),
+    child: artwork == null
+        ? Icon(icon, color: palette.base, size: size * .57)
+        : Padding(padding: const EdgeInsets.all(3), child: artwork),
+  );
+
+  Widget _tileSurface({
+    required _TilePalette palette,
+    required VoidCallback tap,
+    required Widget child,
+  }) {
+    final radius = BorderRadius.circular(22);
+    return Semantics(
+      button: true,
+      child: Material(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        color: palette.base,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: gold.withValues(alpha: .14)),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topEnd,
+              end: AlignmentDirectional.bottomStart,
+              colors: [palette.highlight, palette.base],
+            ),
+          ),
+          child: InkWell(
+            onTap: tap,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                PositionedDirectional(
+                  top: -59,
+                  end: -41,
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      size: const Size.square(154),
+                      painter: Rosette(gold.withValues(alpha: .16)),
+                    ),
+                  ),
+                ),
+                child,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _homeCard({
+    required String title,
+    required String detail,
+    required VoidCallback tap,
+    IconData? icon,
+    Widget? artwork,
+    required _TilePalette palette,
+    bool featured = false,
+    (int, int)? progress,
+  }) {
+    assert((icon == null) != (artwork == null));
+    return _tileSurface(
+      palette: palette,
+      tap: tap,
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _goldBadge(
+                  palette,
+                  size: featured ? 56 : 42,
+                  icon: icon,
+                  artwork: artwork,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: progress == null
+                        ? Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: gold,
+                          )
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${progress.$1}/${progress.$2}',
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                color: gold,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: featured ? 26 : 13),
+            Text(
+              title,
+              style: titleStyle.copyWith(
+                fontSize: featured ? 20 : 16,
+                color: Colors.white,
+                fontFamilyFallback: const ['NotoNaskh'],
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              detail,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: const Color(0xfff0f1ec),
+              ),
+            ),
+            if (progress != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: ExcludeSemantics(
+                  child: LinearProgressIndicator(
+                    value: progress.$1 / progress.$2,
+                    color: gold,
+                    backgroundColor: gold.withValues(alpha: .15),
+                    minHeight: 5,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget today() => ListView(
     key: const PageStorageKey('today'),
@@ -705,229 +964,135 @@ class _DailyState extends State<Daily> {
             qibla,
             Icons.explore_outlined,
             openCompass,
-            context.colors.primaryContainer,
             context.colors.primary,
           ),
           tool(
             tasbeeh,
             Icons.blur_circular_rounded,
             openCounter,
-            context.colors.goldSurface,
             context.colors.brass,
           ),
           tool(
             duas,
             Icons.volunteer_activism_outlined,
             () => readCollection(-1),
-            context.colors.violetSurface,
             context.colors.violet,
           ),
           tool(
             calendar,
             Icons.calendar_month_outlined,
             openCalendar,
-            context.colors.blueSurface,
             context.colors.blue,
           ),
         ],
       ),
       const SizedBox(height: 24),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          growthLink(),
-          gap,
-          challengeLink(),
-          gap,
-          learningLink(),
-          gap,
-          panel(
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 9,
-              ),
-              leading: const CircleAvatar(
-                backgroundColor: gold,
-                foregroundColor: pine,
-                child: Icon(Icons.menu_book_rounded),
-              ),
-              title: Text(strings.quranTopics, style: titleStyle),
-              subtitle: Text(
-                strings.topicsIntro,
-                style: TextStyle(color: context.colors.onSurfaceVariant),
-              ),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: context.colors.primary,
-              ),
-            ),
-            color: context.colors.goldSurface,
-            tap: () => page(
-              strings.quranTopics,
-              (_) => QuranTopics(
-                language: selectedLanguage,
-                voice: prefs?.getInt('q.voice') ?? 0,
-                readVerse: readVerse,
-              ),
-            ),
-          ),
-          gap,
-          panel(
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 9,
-              ),
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xffd7d2f0),
-                foregroundColor: Color(0xff544881),
-                child: Icon(Icons.library_books_outlined),
-              ),
-              title: Text(strings.hadithProphet, style: hadithTitleStyle),
-              subtitle: Text(
-                strings.hadithIntro,
-                style: TextStyle(color: context.colors.onSurfaceVariant),
-              ),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: context.colors.primary,
-              ),
-            ),
-            color: context.colors.violetSurface,
-            tap: openHadith,
-          ),
-          gap,
-          panel(
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 9,
-              ),
-              leading: Image.asset('assets/stickers/mp_names_1.png', width: 48),
-              title: Text(strings.namesOfAllah, style: titleStyle),
-              subtitle: Text(
-                strings.namesIntro,
-                style: TextStyle(color: context.colors.onSurfaceVariant),
-              ),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: context.colors.primary,
-              ),
-            ),
-            color: context.colors.primaryContainer,
-            tap: () => page(
-              strings.namesOfAllah,
-              (_) => NamesLibrary(
-                language: selectedLanguage,
-                voice: prefs?.getInt('q.voice') ?? 0,
-                readVerse: readVerse,
-              ),
-            ),
-          ),
-          gap,
-          panel(
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
-                ),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xffc5dfef),
-                  child: Icon(
-                    Icons.history_edu_rounded,
-                    color: Color(0xff265a85),
-                  ),
-                ),
-                title: const Text('Islamic History', style: titleStyle),
-                subtitle: Text(
-                  '${historyStories.length} stories · ${historyChapters.length} chapters\nAdam to Muhammad ﷺ · English',
-                ),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: context.colors.primary,
-                ),
-              ),
-            ),
-            color: context.colors.blueSurface,
-            tap: () async {
-              final store = prefs ?? await SharedPreferences.getInstance();
-              if (mounted) {
-                await page(
-                  'Islamic History',
-                  (_) => HistoryLibrary((story) async {
-                    final library = widget.corpus;
-                    if (library == null) {
-                      throw StateError('Library unavailable');
-                    }
-                    return story.readSources(library.db);
-                  }, store),
-                );
-              }
-            },
-          ),
-          gap,
-          panel(
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                leading: const CircleAvatar(
-                  backgroundColor: gold,
-                  foregroundColor: Color(0xff75420c),
-                  child: Icon(Icons.auto_stories_outlined),
-                ),
-                title: const Text(
-                  'Prophets & their stories',
-                  style: titleStyle,
-                ),
-                subtitle: Text(
-                  'Adam to Muhammad ﷺ\n${prophetStories.length} stories · English',
-                ),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  color: context.colors.primary,
-                ),
-              ),
-            ),
-            color: context.colors.goldSurface,
-            tap: () async {
-              final store = prefs ?? await SharedPreferences.getInstance();
-              if (mounted) {
-                await page(
-                  'Prophets & their stories',
-                  (_) => ProphetLibrary(store),
-                );
-              }
-            },
-          ),
-        ],
-      ),
-      if (!ramadanActive) ...[gap, seasonLink()],
-      gap,
-      journeyLink(),
-      if (Platform.isAndroid || Platform.isIOS) ...[
-        gap,
-        panel(
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 8,
-            ),
-            leading: Image.asset('assets/stickers/mp_daily.png', width: 44),
-            title: const Text('Islamic stickers', style: titleStyle),
-            subtitle: const Text('14 packs · 299 stickers for WhatsApp'),
-            trailing: Icon(Icons.chevron_right, color: context.colors.primary),
-          ),
-          color: context.colors.primaryContainer,
-          tap: () => page('Islamic stickers', (_) => const StickerLibrary()),
+      _homeGrid([
+        if (widget.homeWidgets) widgetCard(),
+        _homeCard(
+          palette: _TilePalette.emerald,
+          title: strings.liveTitle,
+          detail:
+              '${strings.liveMakkah} · ${strings.liveMadinah} · ${strings.liveRadio} · ${strings.quran}',
+          icon: Icons.sensors_rounded,
+          featured: true,
+          tap: () {
+            widget.stop();
+            page(
+              strings.liveTitle,
+              (_) => LiveScreen(strings),
+              settings: const WithoutAppBanner(),
+            );
+          },
         ),
-      ],
+        if (prefs != null) growthLink(compact: true),
+        challengeLink(),
+        learningLink(),
+        _homeCard(
+          palette: _TilePalette.lapis,
+          title: strings.quranTopics,
+          detail: strings.topicsIntro,
+          icon: Icons.menu_book_rounded,
+          tap: () => page(
+            strings.quranTopics,
+            (_) => QuranTopics(
+              language: selectedLanguage,
+              voice: prefs?.getInt('q.voice') ?? 0,
+              readVerse: readVerse,
+            ),
+            settings: const WithoutAppBanner(),
+          ),
+        ),
+        _homeCard(
+          palette: _TilePalette.amethyst,
+          title: strings.hadithProphet,
+          detail: strings.hadithIntro,
+          icon: Icons.library_books_outlined,
+          tap: openHadith,
+        ),
+        _homeCard(
+          palette: _TilePalette.jade,
+          title: strings.namesOfAllah,
+          detail: strings.namesIntro,
+          artwork: Image.asset('assets/stickers/mp_names_1.png'),
+          tap: () => page(
+            strings.namesOfAllah,
+            (_) => NamesLibrary(
+              language: selectedLanguage,
+              voice: prefs?.getInt('q.voice') ?? 0,
+              readVerse: readVerse,
+            ),
+          ),
+        ),
+        _homeCard(
+          palette: _TilePalette.copper,
+          title: 'Islamic History',
+          detail:
+              '${historyStories.length} stories · ${historyChapters.length} chapters\nAdam to Muhammad ﷺ · English',
+          icon: Icons.history_edu_rounded,
+          tap: () async {
+            final store = prefs ?? await SharedPreferences.getInstance();
+            if (mounted) {
+              await page(
+                'Islamic History',
+                (_) => HistoryLibrary((story) async {
+                  final library = widget.corpus;
+                  if (library == null) {
+                    throw StateError('Library unavailable');
+                  }
+                  return story.readSources(library.db);
+                }, store),
+              );
+            }
+          },
+        ),
+        _homeCard(
+          palette: _TilePalette.turquoise,
+          title: 'Prophets & their stories',
+          detail:
+              'Adam to Muhammad ﷺ\n${prophetStories.length} stories · English',
+          icon: Icons.auto_stories_outlined,
+          tap: () async {
+            final store = prefs ?? await SharedPreferences.getInstance();
+            if (mounted) {
+              await page(
+                'Prophets & their stories',
+                (_) => ProphetLibrary(store),
+              );
+            }
+          },
+        ),
+        if (!ramadanActive) seasonLink(),
+        journeyLink(),
+        if (Platform.isAndroid || Platform.isIOS)
+          _homeCard(
+            palette: _TilePalette.rose,
+            title: 'Islamic stickers',
+            detail: '14 packs · 299 stickers for WhatsApp',
+            artwork: Image.asset('assets/stickers/mp_daily.png'),
+            tap: () => page('Islamic stickers', (_) => const StickerLibrary()),
+          ),
+      ]),
       const SizedBox(height: 18),
       verse(),
       const SizedBox(height: 23),
@@ -989,13 +1154,14 @@ class _DailyState extends State<Daily> {
       widget.quran();
     } else {
       setState(() => tab = i);
+      widget.onDashboardChanged?.call(i == 0);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final labels = [
-      strings.today,
+      strings.homeTab,
       prayers,
       strings.askAI,
       strings.quran,
@@ -1174,7 +1340,7 @@ class _DailyState extends State<Daily> {
                                 : FontWeight.w500,
                           ),
                         ),
-                        _prayerTime(context, times[i]),
+                        _prayerTime(times[i]),
                       ],
                     ),
                     trailing: i == 1 || !android
@@ -1416,28 +1582,9 @@ class _DailyState extends State<Daily> {
                           error = null;
                         });
                         try {
-                          var permission = await Geolocator.checkPermission();
-                          if (permission == LocationPermission.denied) {
-                            permission = await Geolocator.requestPermission();
-                          }
-                          if (permission != LocationPermission.whileInUse &&
-                              permission != LocationPermission.always) {
-                            throw StateError('permission');
-                          }
-                          final pos = await Geolocator.getCurrentPosition(
-                            locationSettings: const LocationSettings(
-                              accuracy: LocationAccuracy.high,
-                              timeLimit: Duration(seconds: 20),
-                            ),
-                          );
+                          final location = await currentPrayerLocation();
                           if (!c.mounted) return;
-                          selectPoint(
-                            Coordinates(
-                              double.parse(pos.latitude.toStringAsFixed(4)),
-                              double.parse(pos.longitude.toStringAsFixed(4)),
-                              validate: true,
-                            ),
-                          );
+                          selectPoint(location);
                         } catch (_) {
                           error = strings
                               .dailyCheckLocationAccessOrEnterCoordinatesBelow;
@@ -1496,6 +1643,11 @@ class _DailyState extends State<Daily> {
                     ? null
                     : () {
                         if (editing && !acceptCoordinates()) return;
+                        if (!showName ||
+                            selected?.latitude != point?.latitude ||
+                            selected?.longitude != point?.longitude) {
+                          prefs?.remove('prayerPlace');
+                        }
                         setState(() {
                           point = selected;
                           showPlaceName = showName;
@@ -1525,7 +1677,8 @@ class _DailyState extends State<Daily> {
                       mask = 0;
                     });
                     prefs
-                      ?..remove('lat')
+                      ?..remove('prayerPlace')
+                      ..remove('lat')
                       ..remove('lon')
                       ..remove('showPlaceName')
                       ..remove('alerts');
@@ -1667,7 +1820,7 @@ class _DailyState extends State<Daily> {
           for (int i = 0; i < 6; i++)
             ListTile(
               title: Text(strings.prayerLabels[i]),
-              trailing: _prayerTime(context, list[i]),
+              trailing: _prayerTime(list[i]),
             ),
       ];
     } catch (_) {

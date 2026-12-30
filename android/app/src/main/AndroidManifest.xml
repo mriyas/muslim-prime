@@ -14,6 +14,12 @@
         android:label="Muslim Prime"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-1796311180989613~2400202902" />
+        <meta-data android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
+        <service android:name=".WidgetPlayer" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <service android:name=".SurahList" android:permission="android.permission.BIND_REMOTEVIEWS" android:exported="false"/>
         <provider android:name=".StickerProvider" android:authorities="${applicationId}.stickers"
             android:enabled="true" android:exported="true"
             android:readPermission="com.whatsapp.sticker.READ" />
@@ -27,7 +33,7 @@
             android:grantUriPermissions="true" />
         <service android:name=".AdhanPlayback" android:exported="false"
             android:directBootAware="true" android:foregroundServiceType="mediaPlayback" />
-        <receiver android:name=".PrayerReceiver" android:exported="false" android:directBootAware="true">
+        <receiver android:label="@string/widget_prayers" android:name=".PrayerReceiver" android:exported="false" android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -38,6 +44,18 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_info"/>
+        </receiver>
+        <receiver android:name=".QuranWidget" android:exported="false" android:label="@string/widget_quran">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/quran_info"/>
+        </receiver>
+        <receiver android:name=".AyahWidget" android:exported="false" android:label="@string/widget_ayah">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ayah_info"/>
         </receiver>
         <activity
             android:name=".MainActivity"

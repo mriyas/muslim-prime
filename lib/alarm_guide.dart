@@ -255,15 +255,13 @@ class _AlarmGuideState extends State<_AlarmGuide> {
           Row(
             children: [
               Expanded(child: Text(s.prayerLabels[i], style: bodyStyle)),
-              Text(
-                clockTime(times[i]),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+              _prayerTime(times[i], style: titleStyle.copyWith(fontSize: 16)),
               home.prayerBell(i, changed: refresh),
             ],
           ),
       const Divider(),
       home.adhanSoundTile(changed: refresh),
+      space,
       Text(s.alarmSoundHelp, style: bodyStyle),
     ]);
   }

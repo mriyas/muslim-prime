@@ -24,9 +24,9 @@ Under **Notifications**, tap **Open settings** and turn on **All Muslim Prime no
 
 1. On **Prayers**, set your location and check the displayed times.
 2. Tap the outlined bell beside **Fajr**, **Dhuhr**, **Asr**, **Maghrib** or **Isha**. A filled bell with ringing marks means the alert is on. Tap it again to turn it off. Sunrise has no alarm.
-3. Turn on **Adhan Sound**. Tap its name to choose a recording. With the switch off, prayer alerts use your notification tone. Early reminders always use that tone.
+3. Tap the highlighted name under **Adhan Sound** to choose a recording. The switch at the bottom of the sound page is on by default. With the switch off, prayer alerts use your notification tone. Early reminders always use that tone.
 
-<img src="bells.png" width="300" alt="Example with Fajr and Dhuhr alerts on, the other three bells off and Adhan Sound on">
+<img src="bells.png" width="300" alt="Example with Fajr and Dhuhr alerts on and the selected muezzin highlighted under Adhan Sound">
 
 ## 5. Check your setup
 

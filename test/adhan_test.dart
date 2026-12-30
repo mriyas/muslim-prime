@@ -89,6 +89,7 @@ void main() {
       [AdhanRecording.asset],
     );
     expect(library.selected, asset);
+    expect((await AdhanLibrary.currentRecording()).id, asset.id);
     expect(library.bytes, 0);
   });
 
@@ -171,6 +172,7 @@ void main() {
       expect(library.groups(en, '', AdhanFilter.downloaded)['DZ'], [item]);
       expect(await library.previewPath(item), isNotNull);
       await library.select(item);
+      expect((await AdhanLibrary.currentRecording()).id, item.id);
       await library.download(other);
       expect(library.bytes, 40000);
       await library.removeUnused(item);
@@ -272,7 +274,13 @@ void main() {
         await tester.pump();
       }
       expect(find.text(strings.adhanSelected), findsOneWidget);
-      await tester.tap(find.text(strings.adhanCountry('DZ')).first);
+      final toggle = find.widgetWithText(SwitchListTile, strings.adhanSound);
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      expect(tester.getBottomLeft(toggle).dy, 700);
+      final algeria = find.text(strings.adhanCountry('DZ')).first;
+      await tester.ensureVisible(algeria);
+      await tester.pumpAndSettle();
+      await tester.tap(algeria);
       await tester.pumpAndSettle();
       expect(find.text('Rabeh Ibn Darah Al Jazairi'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'الحداد');
@@ -283,6 +291,7 @@ void main() {
       await tester.tap(find.text(strings.adhanDownloaded).first);
       await tester.pumpAndSettle();
       expect(find.text(strings.adhanEmpty), findsOneWidget);
+      expect(tester.getBottomLeft(toggle).dy, 700);
       expect(tester.takeException(), isNull);
     });
   }

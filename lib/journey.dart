@@ -949,7 +949,7 @@ class _PlannerState extends State<_Planner> {
                   child: Row(
                     children: [
                       Expanded(child: Text(h.strings.prayerLabels[i])),
-                      Text(clockTime(time), style: titleStyle),
+                      _prayerTime(time),
                     ],
                   ),
                 ),

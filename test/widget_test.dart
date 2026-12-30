@@ -625,6 +625,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  test('Prayer times switch periods at midnight and noon', () {
+    expect(clockTime(DateTime(2026, 1, 1)), '12:00 AM');
+    expect(clockTime(DateTime(2026, 1, 1, 5, 7)), '5:07 AM');
+    expect(clockTime(DateTime(2026, 1, 1, 11, 59)), '11:59 AM');
+    expect(clockTime(DateTime(2026, 1, 1, 12)), '12:00 PM');
+    expect(clockTime(DateTime(2026, 1, 1, 17, 7)), '5:07 PM');
+    expect(clockTime(DateTime(2026, 1, 1, 23, 59)), '11:59 PM');
+  });
+  test('Arabic reminders keep the time and period together left-to-right', () {
+    final schedule = Schedule(Coordinates(25.2, 55.27), 'Dubai', false);
+    final day = DateTime(2026, 12, 22);
+    final dhuhr = schedule.times(day)[2];
+    final reminder = schedule
+        .events(day, 2, 1 << 2, 0)
+        .firstWhere((event) => event['alert'] == true);
+    expect(
+      reminder['title'],
+      'الظهر · \u2066${clockDigits(dhuhr)}\u00a0${clockPeriod(dhuhr)}\u2069',
+    );
+  });
   test('Rollover, sunrise exclusion, alert selection and Hijri offset', () {
     final schedule = Schedule(Coordinates(25.2, 55.27), 'Dubai', false);
     final day = DateTime(2026, 12, 22);
@@ -637,6 +657,14 @@ void main() {
     final events = schedule.events(day, 0, 1 << 2, 15);
     expect(events.where((e) => e['early'] == true), hasLength(35));
     expect(events.where((e) => e['alert'] == true), hasLength(70));
+    final dhuhr = events.where((e) => e['alert'] == true).take(2);
+    expect(
+      dhuhr.first['at'],
+      times[2].subtract(const Duration(minutes: 15)).millisecondsSinceEpoch,
+    );
+    expect(dhuhr.last['at'], times[2].millisecondsSinceEpoch);
+    expect(dhuhr.first['title'], 'Dhuhr · ${clockTime(times[2])}');
+    expect(dhuhr.last['title'], dhuhr.first['title']);
     expect(hijri(day, 1, 0), hijri(dayPlus(day, 1), 0, 0));
   });
   test('Evidence excludes commentary and non-English paraphrases', () {
@@ -688,6 +716,8 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '55.27');
     await tap('Save');
     expect(find.text('Fajr'), findsWidgets);
+    final prayerTime = RegExp(r'^(?:[1-9]|1[0-2]):[0-5]\d\s(?:AM|PM)$');
+    expect(find.textContaining(prayerTime), findsNWidgets(6));
     expect((await SharedPreferences.getInstance()).getDouble('lon'), 55.27);
     await tap('Tasbeeh');
     await tap('Tap to count');
@@ -722,6 +752,7 @@ void main() {
     await tester.pumpAndSettle();
     checkMenu();
     expect(find.text('Sunrise'), findsOneWidget);
+    expect(find.textContaining(prayerTime), findsNWidgets(6));
   });
   for (final lang in [1, 2]) {
     testWidgets('Daily tools in ${languages[lang]}', (tester) async {

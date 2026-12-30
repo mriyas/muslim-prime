@@ -12,6 +12,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'adhan_library.dart';
 import 'adhan_sound.dart';
 import 'app_language.dart';
 import 'arabic_font.dart';
@@ -68,6 +69,33 @@ const titleStyle = TextStyle(
 const gap = SizedBox(height: 16);
 const bridge = MethodChannel('prime/daily');
 
+Widget _prayerTime(
+  DateTime time, {
+  TextStyle style = titleStyle,
+  Color periodColor = pine,
+  double periodSize = 12,
+  bool stacked = false,
+}) => Text.rich(
+  TextSpan(
+    text: clockDigits(time),
+    children: [
+      TextSpan(
+        text: '${stacked ? '\n' : ' '}${clockPeriod(time)}',
+        style: TextStyle(
+          color: periodColor,
+          fontSize: periodSize,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .4,
+        ),
+      ),
+    ],
+  ),
+  style: style,
+  textDirection: TextDirection.ltr,
+  textAlign: TextAlign.center,
+  semanticsLabel: clockTime(time),
+);
+
 class Daily extends StatefulWidget {
   static Future<void> recitation(
     GlobalKey<State<Daily>> key,
@@ -122,6 +150,7 @@ class _DailyState extends State<Daily> {
   int tab = 0, adjustment = 0, mask = 0, lead = 0;
   String method = methods.keys.first;
   bool hanafi = false, sound = true, precise = true;
+  Future<AdhanRecording>? _selectedAdhan;
   Coordinates? point;
   bool showPlaceName = true;
   Future<String?>? _placeName;
@@ -290,6 +319,7 @@ class _DailyState extends State<Daily> {
                 mask,
                 lead,
                 names: strings.prayerLabels,
+                rtl: dir == TextDirection.rtl,
               ) ??
               [],
         ),
@@ -500,11 +530,16 @@ class _DailyState extends State<Daily> {
                           ),
                         ),
                       ),
-                      Text(
-                        clockTime(next.$2),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: _prayerTime(
+                          next.$2,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                          ),
+                          periodColor: gold,
+                          periodSize: 16,
                         ),
                       ),
                       gap,
@@ -546,12 +581,18 @@ class _DailyState extends State<Daily> {
                                 color: target == i ? ink : Colors.white70,
                               ),
                             ),
-                            Text(
-                              clockTime(times[i]),
-                              style: TextStyle(
-                                color: target == i ? ink : Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _prayerTime(
+                                times[i],
+                                style: TextStyle(
+                                  color: target == i ? ink : Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                periodColor: target == i ? ink : gold,
+                                periodSize: 11,
+                                stacked: true,
                               ),
                             ),
                           ],
@@ -958,6 +999,12 @@ class _DailyState extends State<Daily> {
               children: [
                 for (int i = 0; i < 6; i++)
                   ListTile(
+                    contentPadding: const EdgeInsetsDirectional.only(
+                      start: 14,
+                      end: 6,
+                    ),
+                    horizontalTitleGap: 10,
+                    minLeadingWidth: 34,
                     tileColor: i == next
                         ? const Color(0xffe2f3eb)
                         : Colors.transparent,
@@ -970,24 +1017,25 @@ class _DailyState extends State<Daily> {
                         size: 19,
                       ),
                     ),
-                    title: Text(
-                      strings.prayerLabels[i],
-                      style: TextStyle(
-                        fontWeight: i == next
-                            ? FontWeight.w800
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    title: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
                       children: [
-                        Text(clockTime(times[i]), style: titleStyle),
-                        if (i == 1 || !android)
-                          const SizedBox(width: 48)
-                        else
-                          prayerBell(i),
+                        Text(
+                          strings.prayerLabels[i],
+                          style: TextStyle(
+                            fontWeight: i == next
+                                ? FontWeight.w800
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        _prayerTime(times[i]),
                       ],
                     ),
+                    trailing: i == 1 || !android
+                        ? const SizedBox(width: 48)
+                        : prayerBell(i),
                   ),
               ],
             ),
@@ -996,7 +1044,7 @@ class _DailyState extends State<Daily> {
           growthLink(),
           gap,
           if (android) ...[
-            adhanSoundTile(),
+            Builder(builder: (_) => adhanSoundTile()),
             ListTile(
               title: Text(strings.earlyReminder),
               trailing: DropdownButton<int>(
@@ -1055,33 +1103,51 @@ class _DailyState extends State<Daily> {
     );
   }
 
-  Widget adhanSoundTile({VoidCallback? changed}) => ListTile(
-    contentPadding: changed == null ? null : EdgeInsets.zero,
-    leading: changed == null ? const Icon(Icons.graphic_eq_rounded) : null,
-    title: Text(strings.adhanSound),
-    subtitle: changed == null
-        ? Text(strings.dailyOffUsesYourNotificationTone)
-        : null,
-    onTap: () async {
-      widget.stop();
-      await Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const AdhanSound()));
-      changed?.call();
-    },
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Switch(
-          value: sound,
-          onChanged: (v) async {
-            setState(() => sound = v);
-            prefs?.setBool('sound', v);
-            await sync();
-            changed?.call();
-          },
+  void _setAdhanSound(bool enabled) {
+    setState(() => sound = enabled);
+    prefs?.setBool('sound', enabled);
+    sync();
+  }
+
+  Widget adhanSoundTile({VoidCallback? changed}) => panel(
+    color: const Color(0xffe2f3eb),
+    ListTile(
+      leading: Icon(
+        sound ? Icons.graphic_eq_rounded : Icons.volume_off_rounded,
+        color: pine,
+      ),
+      minLeadingWidth: 24,
+      horizontalTitleGap: 10,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      title: Text(
+        strings.adhanSound,
+        style: const TextStyle(fontSize: 13, color: muted),
+      ),
+      subtitle: FutureBuilder<AdhanRecording>(
+        future: _selectedAdhan ??= AdhanLibrary.currentRecording(),
+        builder: (context, snapshot) => Text(
+          snapshot.data?.title(strings) ??
+              (snapshot.hasError ? strings.adhanUnknown : ''),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: pine,
+          ),
         ),
-        const Icon(Icons.chevron_right),
-      ],
+      ),
+      trailing: const Icon(Icons.chevron_right, color: pine),
+      onTap: () async {
+        widget.stop();
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                AdhanSound(initialSound: sound, onSoundChanged: _setAdhanSound),
+          ),
+        );
+        if (!mounted) return;
+        setState(() => _selectedAdhan = null);
+        changed?.call();
+      },
     ),
   );
 
@@ -1457,7 +1523,7 @@ class _DailyState extends State<Daily> {
           for (int i = 0; i < 6; i++)
             ListTile(
               title: Text(strings.prayerLabels[i]),
-              trailing: Text(clockTime(list[i])),
+              trailing: _prayerTime(list[i]),
             ),
       ];
     } catch (_) {

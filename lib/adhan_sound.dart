@@ -10,10 +10,14 @@ import 'main.dart' show pine;
 import 'ornament.dart';
 
 class AdhanSound extends StatelessWidget {
-  const AdhanSound({super.key});
+  const AdhanSound({super.key, this.initialSound = true, this.onSoundChanged});
+
+  final bool initialSound;
+  final ValueChanged<bool>? onSoundChanged;
 
   @override
   Widget build(BuildContext context) {
+    final page = _SoundPage(initialSound, onSoundChanged);
     // The rest of Daily currently supplies a light theme. Keep the system
     // dark palette local to this route when the host has no dark theme.
     final theme = Theme.of(context);
@@ -26,21 +30,25 @@ class AdhanSound extends StatelessWidget {
             brightness: Brightness.dark,
           ),
         ),
-        child: const _SoundPage(),
+        child: page,
       );
     }
-    return const _SoundPage();
+    return page;
   }
 }
 
 class _SoundPage extends StatefulWidget {
-  const _SoundPage();
+  const _SoundPage(this.initialSound, this.onSoundChanged);
+
+  final bool initialSound;
+  final ValueChanged<bool>? onSoundChanged;
 
   @override
   State<_SoundPage> createState() => _SoundPageState();
 }
 
 class _SoundPageState extends State<_SoundPage> {
+  late bool sound = widget.initialSound;
   final library = AdhanLibrary();
   final search = TextEditingController();
   final scroll = ScrollController();
@@ -280,9 +288,7 @@ class _SoundPageState extends State<_SoundPage> {
             ),
           ),
         ),
-        bottomNavigationBar: preview == null
-            ? null
-            : _player(preview!, player!),
+        bottomNavigationBar: _bottomBar(),
       ),
     );
   }
@@ -770,7 +776,7 @@ class _SoundPageState extends State<_SoundPage> {
     );
   }
 
-  Widget _player(AdhanRecording item, AudioPlayer audio) => Material(
+  Widget _bottomBar() => Material(
     color: surface,
     elevation: 8,
     child: SafeArea(
@@ -779,80 +785,102 @@ class _SoundPageState extends State<_SoundPage> {
         heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            child: Row(
-              children: [
-                _play(item),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.title(strings),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      StreamBuilder<Duration>(
-                        stream: audio.positionStream,
-                        builder: (context, snapshot) {
-                          final duration = loadingAudio
-                              ? item.seconds
-                              : audio.duration?.inSeconds ?? item.seconds;
-                          final current = loadingAudio
-                              ? 0
-                              : (snapshot.data?.inSeconds ?? 0).clamp(
-                                  0,
-                                  duration,
-                                );
-                          return Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Row(
-                              children: [
-                                Text(
-                                  adhanTime(current),
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                                Expanded(
-                                  child: Slider(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 12,
-                                    ),
-                                    value: current.toDouble(),
-                                    max: duration.toDouble(),
-                                    onChanged: loadingAudio || duration == 0
-                                        ? null
-                                        : (value) => audio.seek(
-                                            Duration(seconds: value.round()),
-                                          ),
-                                  ),
-                                ),
-                                Text(
-                                  adhanTime(duration),
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: strings.stopAudio,
-                  onPressed: _stop,
-                  icon: const Icon(Icons.close),
-                ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (preview != null) ...[
+                _player(preview!, player!),
+                const Divider(height: 1),
               ],
-            ),
+              SwitchListTile(
+                secondary: Icon(
+                  sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                  color: colors.primary,
+                ),
+                title: Text(
+                  strings.adhanSound,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                value: sound,
+                onChanged: (value) {
+                  setState(() => sound = value);
+                  widget.onSoundChanged?.call(value);
+                },
+              ),
+            ],
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _player(AdhanRecording item, AudioPlayer audio) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    child: Row(
+      children: [
+        _play(item),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.title(strings),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              StreamBuilder<Duration>(
+                stream: audio.positionStream,
+                builder: (context, snapshot) {
+                  final duration = loadingAudio
+                      ? item.seconds
+                      : audio.duration?.inSeconds ?? item.seconds;
+                  final current = loadingAudio
+                      ? 0
+                      : (snapshot.data?.inSeconds ?? 0).clamp(0, duration);
+                  return Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Row(
+                      children: [
+                        Text(
+                          adhanTime(current),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        Expanded(
+                          child: Slider(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                            value: current.toDouble(),
+                            max: duration.toDouble(),
+                            onChanged: loadingAudio || duration == 0
+                                ? null
+                                : (value) => audio.seek(
+                                    Duration(seconds: value.round()),
+                                  ),
+                          ),
+                        ),
+                        Text(
+                          adhanTime(duration),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: strings.stopAudio,
+          onPressed: _stop,
+          icon: const Icon(Icons.close),
+        ),
+      ],
     ),
   );
 }

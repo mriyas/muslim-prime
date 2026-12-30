@@ -17,6 +17,14 @@ bool ramadanMode(int mode, DateTime date, int adjustment) =>
   return null;
 }
 
+String _fastingTimesLabel(
+  AppLocalizations strings,
+  DateTime start,
+  DateTime end,
+) =>
+    '${strings.ramadanFajr}\u00a0${inlineClockTime(start)}   ·   '
+    '${strings.ramadanIftar}\u00a0${inlineClockTime(end)}';
+
 extension _SeasonLink on _DailyState {
   bool get ramadanActive =>
       ramadanMode(prefs?.getInt('ramadan.mode') ?? 0, now, adjustment);
@@ -27,7 +35,7 @@ extension _SeasonLink on _DailyState {
     final label = active ? strings.ramadanMode : seasonTitle;
     final detail = times == null
         ? strings.ramadanRamadanZakatCharity
-        : '${strings.ramadanFajr}  ${clockTime(times.$1)}   ·   ${strings.ramadanIftar}  ${clockTime(times.$2)}';
+        : _fastingTimesLabel(strings, times.$1, times.$2);
     final content = Padding(
       padding: const EdgeInsets.all(17),
       child: Row(
@@ -286,7 +294,7 @@ class _SeasonState extends State<_Season> {
       left == null
           ? '${length.inHours}h ${length.inMinutes % 60}m'
           : '$next  ${two(minutes ~/ 60)}:${two(minutes % 60)}',
-      '${strings.ramadanFajr}  ${clockTime(start)}    ·    ${strings.ramadanIftar}  ${clockTime(end)}',
+      _fastingTimesLabel(strings, start, end),
       extra: LinearProgressIndicator(
         value: progress,
         minHeight: 6,
@@ -387,17 +395,19 @@ class _SeasonState extends State<_Season> {
                             ),
                             for (final time in [times?.$1, times?.$2])
                               Expanded(
-                                child: Text(
-                                  time == null ? '—' : clockTime(time),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: i == 0 ? Colors.white : ink,
-                                    fontWeight: FontWeight.bold,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
+                                child: time == null
+                                    ? const Center(child: Text('—'))
+                                    : _prayerTime(
+                                        time,
+                                        style: TextStyle(
+                                          color: i == 0 ? Colors.white : ink,
+                                          fontWeight: FontWeight.bold,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                        periodColor: i == 0 ? gold : pine,
+                                      ),
                               ),
                           ],
                         ),

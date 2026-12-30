@@ -112,14 +112,30 @@ class AdhanLibrary extends ChangeNotifier {
   void cancel(AdhanRecording item) => _transfers[item.id]?.cancel();
   File _path(String name) => File('${_directory.path}/$name');
 
+  static Future<List<AdhanRecording>> _catalog() async => AdhanRecording.parse(
+    await rootBundle.loadString('assets/adhan-catalog.json'),
+  );
+
+  static Future<Map<String, String?>> _settings() async =>
+      (await _bridge.invokeMapMethod<String, String?>('adhanLibrary'))!;
+
+  // Android verifies the current file. Showing its name doesn't require
+  // scanning downloads or cleaning up unfinished transfers.
+  static Future<AdhanRecording> currentRecording() async {
+    final settings = await _settings();
+    final match = _file.firstMatch(settings['selected'] ?? '');
+    final id = match == null ? AdhanRecording.defaultId : int.parse(match[1]!);
+    final items = await _catalog();
+    return items.firstWhere(
+      (item) => item.id == id,
+      orElse: () => items.firstWhere((item) => item.builtIn),
+    );
+  }
+
   Future<void> load() async {
     _saved.clear();
-    catalog = AdhanRecording.parse(
-      await rootBundle.loadString('assets/adhan-catalog.json'),
-    );
-    final settings = (await _bridge.invokeMapMethod<String, String?>(
-      'adhanLibrary',
-    ))!;
+    catalog = await _catalog();
+    final settings = await _settings();
     _directory = Directory(settings['directory']!);
     selected = catalog.firstWhere((r) => r.builtIn);
     if (!await _directory.exists()) return;

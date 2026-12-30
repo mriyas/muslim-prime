@@ -18,7 +18,18 @@ const prayerNames = [
 ];
 const obligations = [0, 2, 3, 4, 5];
 String two(int n) => n.toString().padLeft(2, '0');
-String clockTime(DateTime d) => '${two(d.hour)}:${two(d.minute)}';
+String clockDigits(DateTime d) {
+  final hour = d.hour % 12;
+  return '${hour == 0 ? 12 : hour}:${two(d.minute)}';
+}
+
+String clockPeriod(DateTime d) => d.hour < 12 ? 'AM' : 'PM';
+String clockTime(DateTime d) => '${clockDigits(d)} ${clockPeriod(d)}';
+
+// Keep the time together and left-to-right inside a translated sentence.
+String inlineClockTime(DateTime d) =>
+    '\u2066${clockDigits(d)}\u00a0${clockPeriod(d)}\u2069';
+
 DateTime dayPlus(DateTime day, int offset) =>
     DateTime(day.year, day.month, day.day + offset);
 
@@ -53,8 +64,11 @@ class Schedule {
     int mask,
     int lead, {
     List<String>? names,
+    bool? rtl,
   }) {
     final result = <Map<String, Object>>[];
+    final labels = names ?? prayerNames[lang];
+    final formatTime = (rtl ?? lang == 2) ? inlineClockTime : clockTime;
     for (int d = 0; d < 35; d++) {
       try {
         final list = times(dayPlus(now, d));
@@ -67,8 +81,7 @@ class Schedule {
             if (at.isAfter(now)) {
               result.add({
                 'at': at.millisecondsSinceEpoch,
-                'title':
-                    '${(names ?? prayerNames[lang])[i]} · ${clockTime(time)}',
+                'title': '${labels[i]} · ${formatTime(time)}',
                 'alert': enabled,
                 'early': minutes > 0,
               });

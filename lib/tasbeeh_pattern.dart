@@ -3,14 +3,15 @@ import 'dart:typed_data';
 
 import 'fbank.dart';
 
-/// Repeated sounds supply boundaries, never a dhikr identity. A transcript
-/// still has to identify the selected phrase before any count is made.
+/// Repeated sounds supply boundaries. A keyword match or transcript still
+/// has to identify the selected phrase before any count is made.
 class RepetitionPattern {
   const RepetitionPattern(this.count, this.samples, this.score, this._cycle);
   final int count;
   final int samples;
   final double score;
   final Float32List _cycle;
+  Float32List get cycle => _cycle;
 
   // Only bridge a failed transcript when the same sound continues. The
   // first period may begin at a slightly different point in each window.
@@ -33,11 +34,8 @@ class RepetitionPattern {
 
   static const _hop = 400; // 25 ms at 16 kHz
 
-  /// Compare the beginning with later speech at slightly different speeds.
-  /// A live clip keeps the unfinished cycle for the next transcription.
-  static RepetitionPattern? find(Int16List audio, {required bool live}) {
+  static Float32List spectrum(Int16List audio) {
     final n = audio.length ~/ _hop;
-    if (n < 26 || n > 240) return null;
     final frames = melFrames(audio, hop: _hop);
     final bands = Float32List(n * 16);
     // Pool neighbouring frequencies and normalize for volume changes.
@@ -60,6 +58,52 @@ class RepetitionPattern {
         bands[b] *= scale;
       }
     }
+    return bands;
+  }
+
+  /// Compare the beginning with later speech at slightly different speeds.
+  /// A live clip keeps the unfinished cycle for the next transcription.
+  static RepetitionPattern? find(Int16List audio, {required bool live}) {
+    final n = audio.length ~/ _hop;
+    if (n < 26 || n > 240) return null;
+    final bands = spectrum(audio);
+    final direct = _align(bands, live);
+    if (direct != null && direct.score >= .63) return direct;
+    // Uncorrelated room noise can swamp a single 25 ms slice. Recheck
+    // the same time range with a three-frame average, emphasizing speech.
+    final smooth = Float32List(bands.length);
+    for (int i = 0; i < n; i++) {
+      double norm = 0;
+      for (int b = 0; b < 16; b++) {
+        final j = i * 16 + b;
+        final x =
+            (bands[i == 0 ? j : j - 16] +
+                2 * bands[j] +
+                bands[i == n - 1 ? j : j + 16]) *
+            (b > 10 ? .45 : 1.0);
+        smooth[j] = x;
+        norm += x * x;
+      }
+      if (norm < .01) continue;
+      final scale = 1 / math.sqrt(norm);
+      for (int j = i * 16; j < (i + 1) * 16; j++) {
+        smooth[j] *= scale;
+      }
+    }
+    final retry = _align(smooth, live, allowWeakPair: !live && direct == null);
+    if (retry != null &&
+        (direct == null || retry.score >= .61 && retry.score > direct.score)) {
+      return retry;
+    }
+    return direct;
+  }
+
+  static RepetitionPattern? _align(
+    Float32List bands,
+    bool live, {
+    bool allowWeakPair = false,
+  }) {
+    final n = bands.length ~/ 16;
     // Pairwise distances reused for all proposed phrase lengths.
     final longest = math.min(88, (n * .56).floor());
     final distances = Float32List(longest * n);
@@ -129,7 +173,8 @@ class RepetitionPattern {
       score /= count - 1;
       final quality =
           score - .12 * remaining / n + .07 * math.min(4, count - 2);
-      if (quality > rank && score >= (count == 2 ? .62 : .53)) {
+      if (quality > rank &&
+          score >= (count == 2 && !allowWeakPair ? .62 : .53)) {
         rank = quality;
         // Keep complete context for the next window too. In fast runs
         // this avoids stranding a short final syllable with no reference.

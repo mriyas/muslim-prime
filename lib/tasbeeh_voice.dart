@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'practice.dart';
 import 'tasbeeh.dart';
 import 'tasbeeh_audio.dart';
+import 'tasbeeh_keywords.dart';
 import 'tasbeeh_pattern.dart';
 import 'voice.dart';
 
@@ -61,7 +62,18 @@ class DhikrMatcher {
     required int maxMatches,
     bool continuation = true,
     RepetitionPattern? pattern,
+    Dhikr? keyword,
   }) {
+    // A verified keyword replaces transcription for this exact sample
+    // range. A second recognizer must never count the same audio again.
+    if (keyword != null) {
+      _prefix = [];
+      if (c.selected != Tasbeeh.free && c.phrase != keyword) {
+        review(false);
+        return 0;
+      }
+      text = keyword.arabic;
+    }
     for (final alias in _aliases.entries) {
       text = text.replaceAll(alias.key, alias.value);
     }
@@ -84,7 +96,7 @@ class DhikrMatcher {
     // the aligned, non-overlapping utterances.
     if (pattern != null &&
         target != null &&
-        pattern.score >= .63 &&
+        (keyword != null || pattern.score >= .63) &&
         target.length >= 6) {
       final mixed = _known.entries.any(
         (entry) =>
@@ -94,7 +106,8 @@ class DhikrMatcher {
       );
       if (!mixed) {
         final same = continuation && _last != null && pattern.follows(_last!);
-        final identified = heard.contains(target) || (same && _confirmed);
+        final identified =
+            keyword != null || heard.contains(target) || (same && _confirmed);
         _last = pattern;
         _confirmed = identified;
         _prefix = [];
@@ -217,6 +230,75 @@ enum VoiceStatus {
 
 enum VoiceFailure { model, permission, microphone }
 
+/// Runs fast, phrase-specific matching first. A clip is sent to Whisper
+/// only if it needs general recognition (including long and custom dhikr).
+class TasbeehRecognizer {
+  TasbeehRecognizer(this.path, this.keywords);
+  final String path;
+  final TasbeehKeywords? keywords;
+  ({String word, int end, RepetitionPattern pattern})? _previous;
+  static TasbeehKeywords? _loaded;
+
+  static Future<TasbeehKeywords?> _loadKeywords() async {
+    try {
+      return TasbeehKeywords.fromBytes(
+        await rootBundle.load('assets/tasbeeh-keywords.bin'),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<TasbeehRecognizer> load(String path) async =>
+      TasbeehRecognizer(path, _loaded ??= await _loadKeywords());
+
+  Future<({Dhikr? keyword, String text, RepetitionPattern? pattern})> recognize(
+    Tasbeeh counter,
+    TasbeehClip clip,
+  ) async {
+    final prior = _previous;
+    _previous = null;
+    final model = keywords;
+    final selected = counter.phrase?.name;
+    if (model != null &&
+        (counter.selected == Tasbeeh.free ||
+            TasbeehKeywords.names.contains(selected))) {
+      final direct = model.identify(clip);
+      final cycles = direct == null ? model.resolveCycles(clip) : null;
+      final name = direct ?? cycles?.word;
+      final pattern = cycles?.pattern ?? clip.pattern;
+      if (name != null) {
+        if (pattern != null &&
+            (selected == name || counter.selected == Tasbeeh.free)) {
+          _previous = (word: name, end: clip.end, pattern: pattern);
+        }
+        return (keyword: Dhikr.values.byName(name), text: '', pattern: pattern);
+      }
+      if (prior != null &&
+          (selected == prior.word || counter.selected == Tasbeeh.free) &&
+          clip.start >= prior.end &&
+          clip.start - prior.end < 350) {
+        final recovered = model.continuation(clip, prior.word, prior.pattern);
+        if (recovered != null) {
+          _previous = (word: prior.word, end: clip.end, pattern: prior.pattern);
+          return (
+            keyword: Dhikr.values.byName(prior.word),
+            text: '',
+            pattern: recovered,
+          );
+        }
+      }
+    }
+    final text = await speech
+        .invokeMethod<String>('transcribeTasbeeh', {
+          'path': path,
+          'pcm': clip.pcm,
+        })
+        .timeout(const Duration(seconds: 30));
+    return (keyword: null, text: text ?? '', pattern: clip.pattern);
+  }
+}
+
 /// One opt-in listening session. Audio and transcripts live only in memory.
 /// There is one decode in flight and a bounded FIFO of disjoint, unprocessed clips.
 class TasbeehVoice {
@@ -240,13 +322,12 @@ class TasbeehVoice {
   final _matcher = DhikrMatcher();
   int get pending => _matcher.pending;
 
-  void review(bool accept) => _matcher.review(accept);
   final _pending = Queue<TasbeehClip>();
   StreamSubscription<dynamic>? _stream;
   bool _closed = false, _decoding = false, _ready = false;
   int _lastEnd = 0, _pendingBytes = 0;
   bool _finishing = false;
-  late final String _path;
+  late final TasbeehRecognizer _recognizer;
   VoiceStatus status = VoiceStatus.preparing;
 
   void _status(VoiceStatus value) {
@@ -260,7 +341,8 @@ class TasbeehVoice {
       final path = await model();
       if (_closed) return;
       if (path == null) return _fail(VoiceFailure.model);
-      _path = path;
+      _recognizer = await TasbeehRecognizer.load(path);
+      if (_closed) return;
       _status(VoiceStatus.permission);
       final allowed = await speech.invokeMethod<bool>('permission');
       if (_closed) return;
@@ -322,33 +404,26 @@ class TasbeehVoice {
       while (!_closed && _pending.isNotEmpty) {
         final clip = _pending.removeFirst();
         _pendingBytes -= clip.pcm.length;
-        final text = await speech
-            .invokeMethod<String>('transcribeTasbeeh', {
-              'path': _path,
-              'pcm': clip.pcm,
-            })
-            .timeout(const Duration(seconds: 30));
+        final result = await _recognizer.recognize(counter, clip);
         if (_closed) return;
         bool boundary = false;
         final wasBelow = counter.dailyProgress < counter.dailyGoal;
-        final before = pending;
         final matched = _matcher.accept(
           counter,
-          text ?? '',
+          result.text,
+          keyword: result.keyword,
           count: () {
             if (counter.increment()) boundary = true;
           },
           maxMatches: clip.maxMatches,
           continuation: clip.start - _lastEnd < 2500,
-          pattern: clip.pattern,
+          pattern: result.pattern,
         );
         _lastEnd = clip.end;
         if (matched > 0) {
           onCounts(
             boundary || wasBelow && counter.dailyProgress >= counter.dailyGoal,
           );
-        } else if (before != pending) {
-          onStatus(status);
         }
         if (_pending.isEmpty && !_finishing) {
           _status(matched == 0 ? VoiceStatus.missed : VoiceStatus.listening);

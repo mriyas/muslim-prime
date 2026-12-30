@@ -424,6 +424,8 @@ class MainActivity : FlutterActivity() {
         val block = ShortArray(if (emit != null) 800 else 1600)
         var count = 0
         var lastVoice = 0
+        var previousSample = 0
+        var filtered = 0.0
         try {
             mic.startRecording()
             if (emit != null && mic.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
@@ -433,6 +435,14 @@ class MainActivity : FlutterActivity() {
                 if (emit != null) {
                     val n = mic.read(block, 0, block.size)
                     if (n <= 0) error("Recording failed")
+                    // Remove DC and low-frequency rumble before voice detection.
+                    // Keep the filter state across microphone buffers.
+                    for (i in 0 until n) {
+                        val sample = block[i].toInt()
+                        filtered = sample - previousSample + 0.94 * filtered
+                        previousSample = sample
+                        block[i] = filtered.toInt().coerceIn(-32768, 32767).toShort()
+                    }
                     val frame = java.nio.ByteBuffer.allocate(n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                     frame.asShortBuffer().put(block, 0, n)
                     emit(frame.array())

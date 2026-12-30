@@ -355,7 +355,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
   Widget voiceControls() {
     final status = voice?.status;
     final active = status != null;
-    final pending = voice?.pending ?? awaitingReview;
+    // Keep listening while a later repetition can identify an earlier one.
+    // Only offer the unresolved remainder after an explicit stop.
+    final pending = awaitingReview;
     final offered = counter.sequence == null
         ? pending
         : math.min(pending, counter.goal - counter.progress);
@@ -424,8 +426,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                   ),
                   onPressed: () {
                     // Only accept the number actually displayed to the user.
-                    if (pending != (voice?.pending ?? awaitingReview)) return;
-                    voice?.review(true);
+                    if (voice != null || pending != awaitingReview) return;
                     increment(offered);
                   },
                 ),
@@ -433,10 +434,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
               IconButton(
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 icon: const Icon(Icons.close_rounded),
-                onPressed: () => setState(() {
-                  voice?.review(false);
-                  awaitingReview = 0;
-                }),
+                onPressed: () => setState(() => awaitingReview = 0),
               ),
             ],
           ),

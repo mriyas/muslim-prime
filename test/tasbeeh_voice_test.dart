@@ -8,6 +8,8 @@ import 'package:muslim_prime/daily.dart';
 import 'package:muslim_prime/l10n/generated/app_localizations.dart';
 import 'package:muslim_prime/tasbeeh.dart';
 import 'package:muslim_prime/tasbeeh_audio.dart';
+import 'package:muslim_prime/tasbeeh_keywords.dart';
+import 'package:muslim_prime/tasbeeh_pattern.dart';
 import 'package:muslim_prime/tasbeeh_voice.dart';
 import 'package:muslim_prime/voice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -110,6 +112,104 @@ void main() {
     audio.add(continuousInput(1), long: false).toList();
     final clip = audio.finish(long: false)!;
     expect(say('سبحان الله سبحان الله', max: clip.maxMatches), 1);
+  });
+
+  test('steady room noise is ignored without losing the start of speech', () {
+    final audio = TasbeehAudio();
+    final room = (Int16List(
+      32000,
+    )..fillRange(0, 32000, 460)).buffer.asUint8List();
+    expect(audio.add(room, long: false), isEmpty);
+    expect(audio.finish(long: false), isNull);
+    expect(audio.add(continuousInput(4), long: false), isEmpty);
+    final clip = audio.add(room, long: false).single;
+    expect(clip.start, 2000);
+    expect(clip.end, 3600);
+    expect(clip.pattern?.count, 4);
+    expect(audio.finish(long: false), isNull);
+  });
+
+  test('bundled keyword model rejects a repeated non-speech signal', () async {
+    final recognizer = await TasbeehRecognizer.load('unused');
+    expect(recognizer.keywords, isNotNull);
+    final audio = TasbeehAudio();
+    audio.add(continuousInput(4), long: false).toList();
+    final clip = audio.finish(long: false)!;
+    expect(clip.pattern?.count, 4);
+    expect(recognizer.keywords!.identify(clip), isNull);
+  });
+
+  test('continuation needs acoustic evidence in every cycle', () async {
+    final audio = TasbeehAudio();
+    audio.add(continuousInput(4), long: false).toList();
+    final clip = audio.finish(long: false)!;
+    // Use this test signal as a stand-in for the first class only.
+    final features = TasbeehKeywords.features(clip)!;
+    final bytes = ByteData(24 * TasbeehKeywords.size);
+    for (var i = 0; i < features.length; i++) {
+      bytes.setInt8(i, (features[i] * 127).round());
+    }
+    final keywords = TasbeehKeywords.fromBytes(bytes);
+    final engine = TasbeehRecognizer('unused', keywords);
+    final initial = await engine.recognize(counter, clip);
+    expect(initial.keyword, Dhikr.subhan);
+    expect(initial.pattern!.count, 4);
+    final tail = (
+      start: clip.end,
+      end: clip.end * 2,
+      pcm: clip.pcm,
+      maxMatches: 2,
+      pattern: null,
+    );
+    final recovered = await engine.recognize(counter, tail);
+    expect(recovered.keyword, Dhikr.subhan);
+    expect(recovered.pattern!.count, 4);
+    expect(keywords.resolveCycles(tail), isNull);
+    final cycle = clip.pattern!.cycle;
+    final paired = (
+      start: tail.start,
+      end: tail.end,
+      pcm: tail.pcm,
+      maxMatches: 2,
+      pattern: RepetitionPattern(
+        2,
+        25600,
+        .68,
+        Float32List.fromList([...cycle, ...cycle]),
+      ),
+    );
+    expect(keywords.resolveCycles(paired)?.pattern.count, 4);
+    expect(keywords.continuation(tail, 'subhan', clip.pattern!)?.count, 4);
+    // A silent middle section with identical overall duration must fail.
+    TasbeehAudio.speechSamples(tail).fillRange(6400, 12800, 0);
+    expect(keywords.resolveCycles(paired), isNull);
+    expect(keywords.continuation(tail, 'subhan', clip.pattern!), isNull);
+  });
+
+  test('identified repetitions count once without a transcript or review', () {
+    final audio = TasbeehAudio();
+    audio.add(continuousInput(4), long: false).toList();
+    final clip = audio.finish(long: false)!;
+    int identify(Dhikr word, String text) => matcher.accept(
+      counter,
+      text,
+      count: counter.increment,
+      keyword: word,
+      maxMatches: clip.maxMatches,
+      pattern: clip.pattern,
+    );
+    for (final word in [Dhikr.subhan, Dhikr.hamd, Dhikr.takbir]) {
+      counter.selected = word.name;
+      expect(identify(word, ''), 4);
+      expect(identify(word, List.filled(12, word.arabic).join(' ')), 4);
+      expect(
+        identify(word == Dhikr.hamd ? Dhikr.takbir : Dhikr.hamd, word.arabic),
+        0,
+      );
+      expect(counter.count, 8);
+      expect(matcher.pending, 0);
+    }
+    expect(counter.dailyProgress, 24);
   });
 
   test('handles joined words at the boundary and preserves an unfinished phrase at the cap', () {
@@ -395,11 +495,15 @@ void main() {
       await show(t, decode: () async => '');
       await press(t, voice);
       mic.success(continuousInput(4));
-      await t.pump();
+      for (var i = 0; i < 10; i++) {
+        mic.success(silence);
+      }
+      await t.pumpAndSettle();
+      const confirm = Key('tasbeeh.confirm');
+      expect(find.byKey(confirm), findsNothing);
       await press(t, voice);
       expect(Tasbeeh(prefs).count, 0);
       expect(find.text('Unverified · Add 4?'), findsOneWidget);
-      const confirm = Key('tasbeeh.confirm');
       await press(t, confirm);
       expect(Tasbeeh(prefs).count, 4);
       expect(find.byKey(confirm), findsNothing);

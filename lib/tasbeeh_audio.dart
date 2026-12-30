@@ -15,11 +15,62 @@ typedef TasbeehClip = ({
 
 class TasbeehAudio {
   static const _hop = 400; // 16 kHz mono
+  static const _padding = 3;
+
+  /// Only the speech, without decoder padding and trailing silence.
+  static Int16List speechSamples(TasbeehClip clip) {
+    final frames = (clip.end - clip.start) ~/ 25;
+    return Int16List.sublistView(
+      Int16List.sublistView(clip.pcm),
+      _padding * _hop,
+      (_padding + frames) * _hop,
+    );
+  }
+
   final _pcm = Int16List(16000 * 16);
   final _levels = Float64List(640);
   int _frames = 0, _partial = 0, _clock = 0, _lastVoice = 0;
-  double _floor = 50;
+  // The phone can start with steady fan/room noise well above the original
+  // threshold. Estimate the background from the quieter frames, including
+  // during startup, so the detector cannot stick permanently open or shut.
+  final _recent = <double>[];
+  double _gate = 105;
+  bool _newRun = true;
   double level = 0;
+
+  void _observe(double rms) {
+    if (_recent.length == 60) _recent.removeAt(0);
+    _recent.add(rms);
+    if (_clock < 12 || _clock % 4 != 0) return;
+    final sorted = _recent.toList()..sort();
+    final floor = sorted[sorted.length ~/ 6];
+    final target = (floor * 1.95).clamp(75.0, 1050.0);
+    if (_clock == 12) {
+      _gate = target;
+      // Re-evaluate the first 300 ms without requiring a calibration pause.
+      _lastVoice = 0;
+      for (var i = 0; i < _frames; i++) {
+        if (_levels[i] <= _gate) {
+          _levels[i] = 0;
+        } else {
+          _lastVoice = i + 1;
+        }
+      }
+      if (_lastVoice == 0 && _frames > 0) {
+        _pcm.setRange(0, _hop, _pcm, _frames * _hop);
+        _frames = 0;
+      }
+    } else {
+      // Follow a falling noise floor quickly. During speech avoid adapting
+      // to the vowels themselves.
+      final rate = target < _gate
+          ? .35
+          : _frames == 0
+          ? .18
+          : .025;
+      _gate += (target - _gate) * rate;
+    }
+  }
 
   Iterable<TasbeehClip> add(Uint8List frame, {required bool long}) sync* {
     final data = ByteData.sublistView(frame);
@@ -33,12 +84,16 @@ class TasbeehAudio {
         power += _pcm[k] * _pcm[k];
       }
       final rms = math.sqrt(power / _hop);
-      level = (rms / 2400).clamp(0, 1);
-      final speech = rms > math.max(105, _floor * 2.6);
       _clock++;
-      if (!speech) {
-        _floor = .95 * _floor + .05 * rms;
-        if (_frames == 0) continue;
+      _observe(rms);
+      level = ((rms - _gate * .55) / 1800).clamp(0, 1);
+      final speech = rms > _gate;
+      if (!speech && _frames == 0) continue;
+      // In a noisy room a single spike before speech can shift the entire
+      // first cycle. Discard it once three quiet frames follow it.
+      if (_gate > 200 && !speech && _frames == 3 && _lastVoice == 1) {
+        _frames = _lastVoice = 0;
+        continue;
       }
       _levels[_frames++] = speech ? rms : 0;
       if (speech) _lastVoice = _frames;
@@ -57,6 +112,26 @@ class TasbeehAudio {
     while (first < _lastVoice && _levels[first] == 0) {
       first++;
     }
+    // Intermittent background spikes can precede the first syllable.
+    // When the room is noisy, look for a sustained onset. Keep the
+    // original boundary if speech is quiet throughout the clip.
+    if (_newRun && _gate > 200 && !long) {
+      final limit = math.min(_lastVoice - 5, first + 48);
+      for (int i = first; i < limit; i++) {
+        if (_levels[i] == 0) continue;
+        int voiced = 0;
+        double peak = 0;
+        for (int k = i; k < i + 6; k++) {
+          if (_levels[k] > 0) voiced++;
+          peak = math.max(peak, _levels[k]);
+        }
+        if (voiced >= 3 && peak > _gate * 1.35) {
+          if (i - first >= 8) first = i;
+          break;
+        }
+      }
+    }
+    _newRun = !live;
     final offset = _clock - _frames;
     var cut = _frames;
     RepetitionPattern? pattern;
@@ -90,16 +165,19 @@ class TasbeehAudio {
     if (voiced >= 8) {
       // Add artificial padding for the decoder. No spoken audio is replayed.
       final samples = Int16List((cut - first + 8) * _hop);
-      samples.setRange(_hop * 3, (cut - first + 3) * _hop, _pcm, first * _hop);
+      samples.setRange(
+        _hop * _padding,
+        (cut - first + _padding) * _hop,
+        _pcm,
+        first * _hop,
+      );
       clip = (
         pcm: samples.buffer.asUint8List(),
         start: (offset + first) * 25,
         end: (offset + end) * 25,
-        // In a short, unpatterned clip a repeated transcript alone is
-        // weak evidence of two separate recitations.
-        maxMatches: pattern == null && end - first < 40
-            ? 1
-            : math.max(1, (end - first) ~/ 11),
+        // A looping decoder may repeat the same words many times. Without
+        // aligned cycles, allow at most one phrase per 600 ms of speech.
+        maxMatches: pattern?.count ?? math.max(1, (end - first) ~/ 24),
         pattern: pattern,
       );
     }

@@ -73,15 +73,15 @@ extension _GrowthEntry on _DailyState {
                     strokeWidth: 5,
                     strokeCap: StrokeCap.round,
                     value: n / 5,
-                    color: pine,
-                    backgroundColor: const Color(0xffe7f1eb),
+                    color: context.colors.primary,
+                    backgroundColor: context.colors.surfaceContainerHighest,
                   ),
                   Center(
                     child: Text(
                       '$n/5',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: ink,
+                        color: context.colors.onSurface,
                         fontSize: 16,
                       ),
                     ),
@@ -100,12 +100,19 @@ extension _GrowthEntry on _DailyState {
                     habits.isEmpty
                         ? strings.growthPrayersHabitsJournal
                         : '$prayers  $n/5  ·  ${strings.growthHabits}  $done/${habits.length}',
-                    style: const TextStyle(color: muted, fontSize: 13),
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: pine),
+            Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: context.colors.primary,
+            ),
           ],
         ),
       ),
@@ -179,10 +186,10 @@ class _GrowthState extends State<_Growth> {
   Widget card(List<Widget> children) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: Material(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: Color(0xffe4ebe5)),
+        side: BorderSide(color: context.colors.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -314,7 +321,7 @@ class _GrowthState extends State<_Growth> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               color: d == selected
-                                                  ? ink
+                                                  ? pine
                                                   : Colors.white,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -373,7 +380,9 @@ class _GrowthState extends State<_Growth> {
               height: 39,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: value ? pine : const Color(0xffedf4f0),
+                color: value
+                    ? context.colors.primary
+                    : context.colors.surfaceContainerHigh,
               ),
               child: Icon(
                 value
@@ -387,14 +396,16 @@ class _GrowthState extends State<_Growth> {
                         Icons.nightlight_outlined,
                       ][i],
                 size: 21,
-                color: value ? gold : pine,
+                color: value
+                    ? context.colors.onPrimary
+                    : context.colors.primary,
               ),
             ),
             const SizedBox(height: 7),
             Text(
               label,
-              style: const TextStyle(
-                color: ink,
+              style: TextStyle(
+                color: context.colors.onSurface,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -482,7 +493,7 @@ class _GrowthState extends State<_Growth> {
           today
               ? strings.growthChooseASmallPracticeToRepeatEach
               : strings.growthNoHabitsRecorded,
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: context.colors.onSurfaceVariant),
         ),
       for (final id in ids)
         ListTile(
@@ -492,7 +503,7 @@ class _GrowthState extends State<_Growth> {
             log.checked(selected, id)
                 ? Icons.check_circle_rounded
                 : Icons.circle_outlined,
-            color: pine,
+            color: context.colors.primary,
           ),
           title: Text(log.name(id)),
           subtitle: Row(
@@ -504,8 +515,8 @@ class _GrowthState extends State<_Growth> {
                   margin: const EdgeInsetsDirectional.only(end: 3, top: 6),
                   decoration: BoxDecoration(
                     color: log.checked(dayPlus(selected, i), id)
-                        ? pine
-                        : const Color(0xffdde9e3),
+                        ? context.colors.primary
+                        : context.colors.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -579,12 +590,15 @@ class _GrowthState extends State<_Growth> {
         gap,
         Row(
           children: [
-            Icon(icon, size: 17, color: pine),
+            Icon(icon, size: 17, color: context.colors.primary),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
                 name,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: ink),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: context.colors.onSurface,
+                ),
               ),
             ),
             Text('$n / $total'),
@@ -595,8 +609,8 @@ class _GrowthState extends State<_Growth> {
           value: n / total,
           borderRadius: BorderRadius.circular(10),
           minHeight: 6,
-          color: pine,
-          backgroundColor: const Color(0xffe7f1eb),
+          color: context.colors.primary,
+          backgroundColor: context.colors.surfaceContainerHighest,
         ),
       ],
     ]);
@@ -614,10 +628,14 @@ class _GrowthState extends State<_Growth> {
           for (int i = 0; i < moods.length; i++)
             ChoiceChip(
               showCheckmark: false,
-              avatar: Icon(moodIcons[i], size: 17, color: pine),
+              avatar: Icon(
+                moodIcons[i],
+                size: 17,
+                color: context.colors.primary,
+              ),
               label: Text(moods[i]),
               selected: mood == i,
-              backgroundColor: paper,
+              backgroundColor: context.colors.surface,
               onSelected: (enabled) async {
                 final key = 'mood.${_day(selected)}';
                 if (enabled) {
@@ -643,18 +661,30 @@ class _GrowthState extends State<_Growth> {
         onTap: write,
         child: Text(
           value.isNotEmpty ? value : strings.growthWhatAreYouGratefulForToday,
-          style: TextStyle(color: value.isEmpty ? muted : ink, height: 1.5),
+          style: TextStyle(
+            color: value.isEmpty
+                ? context.colors.onSurfaceVariant
+                : context.colors.onSurface,
+            height: 1.5,
+          ),
         ),
       ),
       gap,
       Row(
         children: [
-          const Icon(Icons.lock_outline, size: 15, color: muted),
+          Icon(
+            Icons.lock_outline,
+            size: 15,
+            color: context.colors.onSurfaceVariant,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
               strings.growthSavedOnThisDeviceExcludedFromAi,
-              style: const TextStyle(color: muted, fontSize: 12),
+              style: TextStyle(
+                color: context.colors.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -668,7 +698,7 @@ class _GrowthState extends State<_Growth> {
       key: ValueKey(tab),
       onChanged: (s) => setState(() => query = s.toLowerCase().trim()),
       decoration: InputDecoration(
-        fillColor: Colors.white,
+        fillColor: context.colors.surfaceContainer,
         prefixIcon: const Icon(Icons.search),
         hintText: strings.search,
       ),
@@ -709,7 +739,7 @@ class _GrowthState extends State<_Growth> {
           if (log.entry(d).isNotEmpty)
             Text(
               log.entry(d),
-              style: const TextStyle(height: 1.55, color: ink),
+              style: TextStyle(height: 1.55, color: context.colors.onSurface),
             ),
         ]),
     ];
@@ -801,8 +831,8 @@ class _GrowthState extends State<_Growth> {
                           padding: const EdgeInsets.fromLTRB(10, 14, 10, 4),
                           child: Text(
                             note,
-                            style: const TextStyle(
-                              color: pine,
+                            style: TextStyle(
+                              color: context.colors.primary,
                               height: 1.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -863,10 +893,12 @@ class _GrowthState extends State<_Growth> {
                   child: ChoiceChip(
                     label: Text(label),
                     labelStyle: TextStyle(
-                      color: i == tab ? Colors.white : pine,
+                      color: i == tab
+                          ? context.colors.onPrimary
+                          : context.colors.primary,
                       fontWeight: FontWeight.w600,
                     ),
-                    selectedColor: pine,
+                    selectedColor: context.colors.primary,
                     selected: tab == i,
                     showCheckmark: false,
                     onSelected: (_) => switchTab(i),

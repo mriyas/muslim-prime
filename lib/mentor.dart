@@ -77,37 +77,47 @@ class _MentorPageState extends State<_MentorPage> {
       String name,
       String desc,
       VoidCallback go,
-    ) => h.home.panel(
-      Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: _tints[i],
-                borderRadius: BorderRadius.circular(16),
+    ) {
+      final (background, foreground) = _trackColors(context.colors, i);
+      return h.home.panel(
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, color: foreground),
               ),
-              child: Icon(icon, color: _inks[i]),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: titleStyle),
-                  const SizedBox(height: 4),
-                  Text(desc, style: const TextStyle(color: muted, height: 1.4)),
-                ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: titleStyle),
+                    const SizedBox(height: 4),
+                    Text(
+                      desc,
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, color: muted),
-          ],
+              Icon(Icons.chevron_right, color: context.colors.onSurfaceVariant),
+            ],
+          ),
         ),
-      ),
-      tap: go,
-    );
+        tap: go,
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
@@ -139,8 +149,8 @@ class _MentorPageState extends State<_MentorPage> {
               Expanded(child: Text(strings.mentorYourFocus, style: titleStyle)),
               Text(
                 '$count / ${queue.length}',
-                style: const TextStyle(
-                  color: pine,
+                style: TextStyle(
+                  color: context.colors.primary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -167,7 +177,7 @@ class _MentorPageState extends State<_MentorPage> {
           const Divider(height: 24),
           Text(
             '${strings.quran} ${reference(id)}  ·  ${h.path(track)}',
-            style: const TextStyle(color: muted),
+            style: TextStyle(color: context.colors.onSurfaceVariant),
           ),
           Wrap(
             spacing: 6,

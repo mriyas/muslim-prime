@@ -1,7 +1,5 @@
 part of 'quran.dart';
 
-const _brass = Color(0xff976926);
-
 const opening = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
 // Preserve the two connected readings with an initial shadda literally.
@@ -17,9 +15,22 @@ const opening = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّ
 String eastern(int n) =>
     String.fromCharCodes('$n'.codeUnits.map((c) => c + 0x660 - 48));
 
-Widget surahArt(int s, String family, double size, double width) =>
-    quranHeading(family, s, arabicTitles[s - 1], size, width, pine);
-Widget juzArt(int n) => quranHeading('JuzName', n, 'الجزء $n', 22, 100, pine);
+Widget surahArt(
+  BuildContext context,
+  int s,
+  String family,
+  double size,
+  double width,
+) => quranHeading(
+  family,
+  s,
+  arabicTitles[s - 1],
+  size,
+  width,
+  context.colors.primary,
+);
+Widget juzArt(BuildContext context, int n) =>
+    quranHeading('JuzName', n, 'الجزء $n', 22, 100, context.colors.primary);
 
 Widget _rule({bool reverse = false}) => Expanded(
   child: Container(
@@ -33,32 +44,36 @@ Widget _rule({bool reverse = false}) => Expanded(
     ),
   ),
 );
-Widget surahBand(int s, bool pages) => Container(
+Widget surahBand(BuildContext context, int s, bool pages) => Container(
   margin: const EdgeInsets.symmetric(vertical: 12),
   padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
   decoration: BoxDecoration(
     borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: const Color(0xffe6d5ae)),
-    gradient: const LinearGradient(
-      colors: [Color(0xfffaf6e9), Color(0xfff5ebd5), Color(0xfffaf6e9)],
-    ),
+    border: Border.all(color: context.colors.brass.withValues(alpha: .35)),
+    color: context.colors.goldSurface,
   ),
   child: Row(
     textDirection: TextDirection.ltr,
     children: [
       _rule(),
-      const Text('  ✦', style: TextStyle(color: _brass)),
+      Text('  ✦', style: TextStyle(color: context.colors.brass)),
       Flexible(
         flex: 3,
-        child: surahArt(s, pages ? 'SurahNameV4' : 'SurahNameV2', 36, 190),
+        child: surahArt(
+          context,
+          s,
+          pages ? 'SurahNameV4' : 'SurahNameV2',
+          36,
+          190,
+        ),
       ),
-      const Text('✦  ', style: TextStyle(color: _brass)),
+      Text('✦  ', style: TextStyle(color: context.colors.brass)),
       _rule(reverse: true),
     ],
   ),
 );
 
-Widget divisionMark(int quarter) {
+Widget divisionMark(BuildContext context, int quarter) {
   final hizb = quarter ~/ 4 + 1;
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -68,7 +83,7 @@ Widget divisionMark(int quarter) {
         _rule(),
         const SizedBox(width: 12),
         if (quarter % 8 == 0)
-          juzArt(quarter ~/ 8 + 1)
+          juzArt(context, quarter ~/ 8 + 1)
         else if (quarter % 4 == 0)
           Semantics(
             label: 'الحزب $hizb',
@@ -77,14 +92,14 @@ Widget divisionMark(int quarter) {
               children: [
                 Text(
                   eastern(hizb),
-                  style: const TextStyle(color: _brass, fontSize: 16),
+                  style: TextStyle(color: context.colors.brass, fontSize: 16),
                 ),
-                const Text(
+                Text(
                   ' \uf07e',
                   style: TextStyle(
                     fontFamily: 'Symbols',
                     fontSize: 26,
-                    color: _brass,
+                    color: context.colors.brass,
                   ),
                 ),
               ],
@@ -94,10 +109,10 @@ Widget divisionMark(int quarter) {
           Text(
             '۞',
             semanticsLabel: 'ربع الحزب',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'QPCHafs',
               fontSize: 28,
-              color: _brass,
+              color: context.colors.brass,
             ),
           ),
         const SizedBox(width: 12),
@@ -111,7 +126,8 @@ Widget divisionMark(int quarter) {
 // Center only the selected glyph using its ink bounds in 2048-unit em space.
 class _BasmalaPainter extends CustomPainter {
   final bool pages;
-  const _BasmalaPainter(this.pages);
+  final Color color;
+  const _BasmalaPainter(this.pages, this.color);
   @override
   void paint(Canvas canvas, Size box) {
     final width = pages ? 16582 : 11511;
@@ -124,7 +140,7 @@ class _BasmalaPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: pages ? 'Symbols' : 'BasmalahVer01',
           fontSize: 2048 * scale,
-          color: ink,
+          color: color,
         ),
       ),
     )..layout();
@@ -144,10 +160,11 @@ class _BasmalaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BasmalaPainter old) => old.pages != pages;
+  bool shouldRepaint(_BasmalaPainter old) =>
+      old.pages != pages || old.color != color;
 }
 
-Widget _opening(String text, bool pages, double size) {
+Widget _opening(BuildContext context, String text, bool pages, double size) {
   if (text != opening) {
     return Text(
       text,
@@ -161,14 +178,14 @@ Widget _opening(String text, bool pages, double size) {
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
       child: CustomPaint(
-        painter: _BasmalaPainter(pages),
+        painter: _BasmalaPainter(pages, context.colors.onSurface),
         size: Size(size * (pages ? 8.4 : 7.7), size * 1.42),
       ),
     ),
   );
 }
 
-Widget _number(int n, double size) => Text(
+Widget _number(BuildContext context, int n, double size) => Text(
   eastern(n),
   semanticsLabel: 'آية $n',
   textDirection: TextDirection.ltr,
@@ -177,11 +194,17 @@ Widget _number(int n, double size) => Text(
     letterSpacing: 0,
     fontSize: size * 1.06,
     height: 1.25,
-    color: _brass,
+    color: context.colors.brass,
   ),
 );
 
-Widget verseArt(Passage v, String font, double size, bool pages) {
+Widget verseArt(
+  BuildContext context,
+  Passage v,
+  String font,
+  double size,
+  bool pages,
+) {
   final (intro, body) = splitOpening(v);
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,16 +214,16 @@ Widget verseArt(Passage v, String font, double size, bool pages) {
           mainAxisAlignment: MainAxisAlignment.center,
           textDirection: TextDirection.rtl,
           children: [
-            Flexible(child: _opening(intro, pages, size)),
+            Flexible(child: _opening(context, intro, pages, size)),
             if (body.isEmpty) ...[
               const SizedBox(width: 8),
-              _number(v.number, size),
+              _number(context, v.number, size),
             ],
           ],
         ),
       if (body.isNotEmpty)
         Text.rich(
-          TextSpan(children: [..._ayahSpans(v, body, font, size)]),
+          TextSpan(children: [..._ayahSpans(context, v, body, font, size)]),
           textDirection: TextDirection.rtl,
           textAlign: TextAlign.right,
           style: amiri.copyWith(
@@ -213,13 +236,19 @@ Widget verseArt(Passage v, String font, double size, bool pages) {
   );
 }
 
-List<TextSpan> _ayahSpans(Passage v, String body, String font, double size) => [
+List<TextSpan> _ayahSpans(
+  BuildContext context,
+  Passage v,
+  String body,
+  String font,
+  double size,
+) => [
   ...readingSpans(font, body),
   if (sajdaVerses.contains(v.id))
-    const TextSpan(
+    TextSpan(
       text: ' ۩',
       semanticsLabel: ' سجدة',
-      style: TextStyle(fontFamily: 'QPCHafs', color: _brass),
+      style: TextStyle(fontFamily: 'QPCHafs', color: context.colors.brass),
     ),
   TextSpan(
     text: '\u00a0\u2060${eastern(v.number)}',
@@ -227,7 +256,7 @@ List<TextSpan> _ayahSpans(Passage v, String body, String font, double size) => [
     style: TextStyle(
       fontFamily: 'QPCHafs',
       letterSpacing: 0,
-      color: _brass,
+      color: context.colors.brass,
       fontSize: size * 1.06,
     ),
   ),

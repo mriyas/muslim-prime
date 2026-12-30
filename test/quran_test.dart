@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_prime/app_theme.dart';
 import 'package:muslim_prime/coach.dart';
 import 'package:muslim_prime/corpus.dart';
 import 'package:muslim_prime/daily.dart' show Daily;
@@ -1232,6 +1233,56 @@ void main() {
     expect(prefs.getInt('q.ayahs'), 7);
     expect(find.text('2:1 → 2:201'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Mushaf updates verse markers in place when appearance changes', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    SharedPreferences.setMockInitialValues({'q.mushaf': true, 'q.last': 262});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: primeTheme(Brightness.light),
+        darkTheme: primeTheme(Brightness.dark),
+        home: QuranLibrary(
+          Corpus(_Database(docs), Int8List(0)),
+          0,
+          (_, _) async {},
+          () {},
+          prefs,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CONTINUE READING'));
+    await tester.pumpAndSettle();
+    final passage = find.byWidgetPredicate(
+      (w) =>
+          w is Text &&
+          w.textSpan?.toPlainText().contains(docs[261]['ar'] as String) == true,
+    );
+    final top = tester.getTopLeft(passage).dy;
+    for (final mode in [Brightness.light, Brightness.dark, Brightness.light]) {
+      tester.platformDispatcher.platformBrightnessTestValue = mode;
+      await tester.pumpAndSettle();
+      final colors = primeTheme(mode).colorScheme;
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+        colors.readingSurface,
+      );
+      final markers = <Color?>[];
+      tester.widget<Text>(passage).textSpan!.visitChildren((span) {
+        if (span is TextSpan && span.semanticsLabel?.contains('آية') == true) {
+          markers.add(span.style?.color);
+        }
+        return true;
+      });
+      expect(markers, isNotEmpty);
+      expect(markers, everyElement(colors.brass));
+      expect(tester.getTopLeft(passage).dy, closeTo(top, 1));
+    }
   });
 
   for (final mode in [false, true]) {

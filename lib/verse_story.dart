@@ -13,6 +13,7 @@ import 'package:line_icons/line_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'corpus.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -31,7 +32,6 @@ const _colors = [
   Color(0xffffc3d1),
 ];
 const _logo = AssetImage('assets/prime_launcher.png');
-const _accent = Color(0xff92ebcd);
 const _channel = MethodChannel('prime/stories');
 
 typedef _Track = ({Passage verse, String path, int duration, List timings});
@@ -461,7 +461,7 @@ class _VerseStoryState extends State<VerseStory> with WidgetsBindingObserver {
             ),
             if (rendering != null)
               ColoredBox(
-                color: const Color(0xff0c1517),
+                color: context.colors.surface,
                 child: Center(
                   child: Text('${rendering! + 1} / ${plan.frames.length}'),
                 ),
@@ -492,7 +492,9 @@ class _VerseStoryState extends State<VerseStory> with WidgetsBindingObserver {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: scene == i ? _accent : Colors.transparent,
+                          color: scene == i
+                              ? context.colors.primary
+                              : Colors.transparent,
                           width: 2,
                         ),
                         image: DecorationImage(
@@ -506,7 +508,9 @@ class _VerseStoryState extends State<VerseStory> with WidgetsBindingObserver {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: scene == i ? _accent : Colors.white,
+                        color: scene == i
+                            ? context.colors.primary
+                            : context.colors.onSurface,
                       ),
                     ),
                   ],
@@ -565,7 +569,9 @@ class _VerseStoryState extends State<VerseStory> with WidgetsBindingObserver {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: layer == i ? _accent : Colors.white60,
+                      color: layer == i
+                          ? context.colors.primary
+                          : context.colors.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -658,126 +664,112 @@ class _VerseStoryState extends State<VerseStory> with WidgetsBindingObserver {
       strings.storyText,
       strings.storyAdvanced,
     ];
-    return Theme(
-      data: ThemeData.dark().copyWith(
-        colorScheme: const ColorScheme.dark(primary: _accent),
-      ),
-      child: PopScope(
-        canPop: !busy,
-        child: Scaffold(
-          backgroundColor: const Color(0xff0c1517),
-          appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            title: Text(
-              strings.storyTitle,
-              style: const TextStyle(fontSize: 18),
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(strings.storyTitle, style: const TextStyle(fontSize: 18)),
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
             ),
+            onPressed: ready && !busy ? generate : null,
+            icon: const Icon(Icons.movie_creation_outlined),
+            label: Text(strings.storyGenerate),
           ),
-          bottomNavigationBar: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _accent,
-                foregroundColor: Colors.black87,
-                minimumSize: const Size.fromHeight(50),
-              ),
-              onPressed: ready && !busy ? generate : null,
-              icon: const Icon(Icons.movie_creation_outlined),
-              label: Text(strings.storyGenerate),
-            ),
-          ),
-          body: SafeArea(
-            child: IgnorePointer(
-              ignoring: busy,
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final height = (c.maxHeight - (tab == 1 ? 296 : 248)).clamp(
-                    230.0,
-                    math.max(230.0, (c.maxWidth - 32) * 16 / 9),
-                  );
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        SizedBox(height: height.toDouble(), child: preview()),
-                        if (audioError || translationError || videoError)
-                          TextButton(
-                            onPressed: () {
-                              if (audioError) {
-                                loadAudio();
-                              } else if (translationError) {
-                                loadTranslations();
-                              }
-                              if (videoError) loadVideo(scene);
-                            },
-                            child: Text(
-                              '${audioError
-                                  ? strings.storyAudioError
-                                  : translationError
-                                  ? strings.storyTranslationError
-                                  : strings.storyError}  ${strings.coachRetry}',
-                            ),
-                          )
-                        else
-                          StreamBuilder<Duration>(
-                            stream: audioClock,
-                            builder: (context, _) => Row(
-                              children: [
-                                StreamBuilder<bool>(
-                                  stream: player.playingStream,
-                                  builder: (context, _) => IconButton(
-                                    onPressed: ready ? toggle : null,
-                                    icon: Icon(
-                                      player.playing
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: LinearProgressIndicator(
-                                    value: ready
-                                        ? positionMs / durationMs
-                                        : null,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Text(
-                                  '${_clock(positionMs)} / ${_clock(durationMs)}',
-                                  textDirection: TextDirection.ltr,
-                                ),
-                              ],
-                            ),
+        ),
+        body: SafeArea(
+          child: IgnorePointer(
+            ignoring: busy,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final height = (c.maxHeight - (tab == 1 ? 296 : 248)).clamp(
+                  230.0,
+                  math.max(230.0, (c.maxWidth - 32) * 16 / 9),
+                );
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      SizedBox(height: height.toDouble(), child: preview()),
+                      if (audioError || translationError || videoError)
+                        TextButton(
+                          onPressed: () {
+                            if (audioError) {
+                              loadAudio();
+                            } else if (translationError) {
+                              loadTranslations();
+                            }
+                            if (videoError) loadVideo(scene);
+                          },
+                          child: Text(
+                            '${audioError
+                                ? strings.storyAudioError
+                                : translationError
+                                ? strings.storyTranslationError
+                                : strings.storyError}  ${strings.coachRetry}',
                           ),
-                        Row(
-                          children: [
-                            for (int i = 0; i < 3; i++)
-                              Expanded(
-                                child: TextButton(
-                                  onPressed: () => setState(() => tab = i),
-                                  child: Text(
-                                    tabs[i],
-                                    style: TextStyle(
-                                      color: tab == i
-                                          ? _accent
-                                          : Colors.white60,
-                                    ),
-                                    textAlign: TextAlign.center,
+                        )
+                      else
+                        StreamBuilder<Duration>(
+                          stream: audioClock,
+                          builder: (context, _) => Row(
+                            children: [
+                              StreamBuilder<bool>(
+                                stream: player.playingStream,
+                                builder: (context, _) => IconButton(
+                                  onPressed: ready ? toggle : null,
+                                  icon: Icon(
+                                    player.playing
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
                                   ),
                                 ),
                               ),
-                          ],
+                              Expanded(
+                                child: LinearProgressIndicator(
+                                  value: ready ? positionMs / durationMs : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                '${_clock(positionMs)} / ${_clock(durationMs)}',
+                                textDirection: TextDirection.ltr,
+                              ),
+                            ],
+                          ),
                         ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 144),
-                          child: controls(),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      Row(
+                        children: [
+                          for (int i = 0; i < 3; i++)
+                            Expanded(
+                              child: TextButton(
+                                onPressed: () => setState(() => tab = i),
+                                child: Text(
+                                  tabs[i],
+                                  style: TextStyle(
+                                    color: tab == i
+                                        ? context.colors.primary
+                                        : context.colors.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 144),
+                        child: controls(),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -1059,7 +1051,7 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
                   child: Directionality(
                     textDirection: TextDirection.ltr,
                     child: Slider(
-                      activeColor: _accent,
+                      activeColor: context.colors.primary,
                       value: value.position.inMilliseconds
                           .clamp(0, value.duration.inMilliseconds)
                           .toDouble(),
@@ -1151,190 +1143,183 @@ class _VideoGenerationScreenState extends State<VideoGenerationScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
-    const surface = Color(0xff0c1517);
     return PopScope(
       canPop: !rendering,
-      child: Theme(
-        data: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(primary: _accent),
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: !rendering,
+          title: Text(s.storyGenerate, style: const TextStyle(fontSize: 18)),
         ),
-        child: Scaffold(
-          backgroundColor: surface,
-          appBar: AppBar(
-            backgroundColor: surface,
-            automaticallyImplyLeading: !rendering,
-            title: Text(s.storyGenerate, style: const TextStyle(fontSize: 18)),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (path == null) ...[
-                        Container(
-                          width: 300,
-                          height: 250,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: const Color(0xff162225),
-                            border: Border.all(color: Colors.white12),
-                            borderRadius: BorderRadius.circular(14),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (path == null) ...[
+                      Container(
+                        width: 300,
+                        height: 250,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: context.colors.surfaceContainer,
+                          border: Border.all(
+                            color: context.colors.outlineVariant,
                           ),
-                          child: Text(
-                            s.storyAd,
-                            style: const TextStyle(color: Colors.white54),
-                          ),
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                        const SizedBox(height: 32),
-                        Icon(
-                          failed
-                              ? Icons.error_outline
-                              : rendering
-                              ? Icons.movie_outlined
-                              : Icons.check_circle_outline,
-                          color: failed ? Colors.orangeAccent : _accent,
-                          size: 38,
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      Semantics(
-                        liveRegion: true,
                         child: Text(
-                          failed
-                              ? s.storyError
-                              : rendering
-                              ? s.storyGenerating
-                              : s.storyReady,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.w600,
+                          s.storyAd,
+                          style: TextStyle(
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 18),
-                      if (path != null) ...[
-                        preview(s),
-                        OutlinedButton.icon(
-                          onPressed: saving || saved ? null : save,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(46),
-                            disabledForegroundColor: _accent,
-                          ),
-                          icon: saving
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  saved
-                                      ? Icons.check_circle_outline
-                                      : Icons.download_outlined,
-                                ),
-                          label: Text(saved ? s.storySaved : s.storySave),
-                        ),
-                      ] else if (failed)
-                        FilledButton(
-                          onPressed: start,
-                          child: Text(s.coachRetry),
-                        )
-                      else ...[
-                        LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 7,
-                          color: _accent,
-                          backgroundColor: Colors.white12,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          countdown > 0
-                              ? '${s.preview} · ${_clock(countdown * 1000)}'
-                              : '${(progress * 100).floor()}%',
-                          style: const TextStyle(color: _accent),
-                        ),
-                      ],
-                      if (path != null) ...[
-                        const SizedBox(height: 20),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 18,
-                          runSpacing: 12,
-                          children: [
-                            for (final app in const [
-                              (
-                                'whatsapp',
-                                'WhatsApp',
-                                LineIcons.whatSApp,
-                                [Color(0xff25d366), Color(0xff128c60)],
-                              ),
-                              (
-                                'facebook',
-                                'Facebook',
-                                LineIcons.facebookF,
-                                [Color(0xff1877f2), Color(0xff0866ff)],
-                              ),
-                              (
-                                'instagram',
-                                'Instagram',
-                                LineIcons.instagram,
-                                [
-                                  Color(0xffffbc42),
-                                  Color(0xfffd245e),
-                                  Color(0xff8737d9),
-                                ],
-                              ),
-                            ])
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        begin: Alignment.bottomLeft,
-                                        end: Alignment.topRight,
-                                        colors: app.$4,
-                                      ),
-                                    ),
-                                    child: IconButton(
-                                      tooltip: app.$2,
-                                      iconSize: 34,
-                                      padding: const EdgeInsets.all(11),
-                                      color: Colors.white,
-                                      onPressed: () => share(app.$1),
-                                      icon: Icon(app.$3),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    app.$2,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 22),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _accent,
-                            foregroundColor: Colors.black87,
-                            minimumSize: const Size.fromHeight(50),
-                          ),
-                          onPressed: () => share(),
-                          icon: const Icon(Icons.share_outlined),
-                          label: Text(s.storyShare),
-                        ),
-                      ],
+                      const SizedBox(height: 32),
+                      Icon(
+                        failed
+                            ? Icons.error_outline
+                            : rendering
+                            ? Icons.movie_outlined
+                            : Icons.check_circle_outline,
+                        color: failed
+                            ? context.colors.error
+                            : context.colors.primary,
+                        size: 38,
+                      ),
+                      const SizedBox(height: 10),
                     ],
-                  ),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        failed
+                            ? s.storyError
+                            : rendering
+                            ? s.storyGenerating
+                            : s.storyReady,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (path != null) ...[
+                      preview(s),
+                      OutlinedButton.icon(
+                        onPressed: saving || saved ? null : save,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          disabledForegroundColor: context.colors.primary,
+                        ),
+                        icon: saving
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                saved
+                                    ? Icons.check_circle_outline
+                                    : Icons.download_outlined,
+                              ),
+                        label: Text(saved ? s.storySaved : s.storySave),
+                      ),
+                    ] else if (failed)
+                      FilledButton(onPressed: start, child: Text(s.coachRetry))
+                    else ...[
+                      LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        color: context.colors.primary,
+                        backgroundColor: context.colors.outlineVariant,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        countdown > 0
+                            ? '${s.preview} · ${_clock(countdown * 1000)}'
+                            : '${(progress * 100).floor()}%',
+                        style: TextStyle(color: context.colors.primary),
+                      ),
+                    ],
+                    if (path != null) ...[
+                      const SizedBox(height: 20),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 18,
+                        runSpacing: 12,
+                        children: [
+                          for (final app in const [
+                            (
+                              'whatsapp',
+                              'WhatsApp',
+                              LineIcons.whatSApp,
+                              [Color(0xff25d366), Color(0xff128c60)],
+                            ),
+                            (
+                              'facebook',
+                              'Facebook',
+                              LineIcons.facebookF,
+                              [Color(0xff1877f2), Color(0xff0866ff)],
+                            ),
+                            (
+                              'instagram',
+                              'Instagram',
+                              LineIcons.instagram,
+                              [
+                                Color(0xffffbc42),
+                                Color(0xfffd245e),
+                                Color(0xff8737d9),
+                              ],
+                            ),
+                          ])
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomLeft,
+                                      end: Alignment.topRight,
+                                      colors: app.$4,
+                                    ),
+                                  ),
+                                  child: IconButton(
+                                    tooltip: app.$2,
+                                    iconSize: 34,
+                                    padding: const EdgeInsets.all(11),
+                                    color: Colors.white,
+                                    onPressed: () => share(app.$1),
+                                    icon: Icon(app.$3),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  app.$2,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        onPressed: () => share(),
+                        icon: const Icon(Icons.share_outlined),
+                        label: Text(s.storyShare),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),

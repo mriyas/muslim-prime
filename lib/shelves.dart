@@ -105,7 +105,7 @@ class _ShelvesState extends State<_Shelves> {
     search();
   }
 
-  Widget sheet(Passage p) {
+  Widget sheet(BuildContext context, Passage p) {
     final strings = h.strings;
     Widget edition(String name, String value, int l, {bool expanded = false}) =>
         ExpansionTile(
@@ -114,7 +114,10 @@ class _ShelvesState extends State<_Shelves> {
           tilePadding: EdgeInsets.zero,
           title: Text(
             name,
-            style: const TextStyle(fontWeight: FontWeight.bold, color: pine),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: context.colors.primary,
+            ),
           ),
           children: [
             if (l == 2)
@@ -195,9 +198,12 @@ class _ShelvesState extends State<_Shelves> {
               ),
               child: const Text('QuranEnc.com ↗'),
             ),
-            const Text(
+            Text(
               'Tanzil · Uthmani 1.1\nQuranEnc.com · Rowwad 1.0.22 · Kunhi 1.0.3',
-              style: TextStyle(color: muted, fontSize: 12),
+              style: TextStyle(
+                color: context.colors.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ]),
         ] else
@@ -271,7 +277,7 @@ class _ShelvesState extends State<_Shelves> {
         else if (rows.isEmpty)
           h.text(strings.shelvesNoMatchTryAnotherWord)
         else if (rows.length == 1)
-          sheet(rows.single)
+          sheet(context, rows.single)
         else ...[
           h.hint(strings.shelvesShowingUpTo40MatchesOpenA),
           for (final p in rows) ...[
@@ -291,9 +297,9 @@ class _ShelvesState extends State<_Shelves> {
                   } else {
                     h.home.page(
                       strings.sourceLabel(p),
-                      (_) => ListView(
+                      (context) => ListView(
                         padding: const EdgeInsets.all(16),
-                        children: [sheet(p)],
+                        children: [sheet(context, p)],
                       ),
                     );
                   }

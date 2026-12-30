@@ -40,8 +40,8 @@ extension _MasbooqGuide on _AcademyState {
               panel([
                 Text(
                   schoolName(school),
-                  style: const TextStyle(
-                    color: muted,
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -123,9 +123,9 @@ extension _MasbooqGuide on _AcademyState {
                         const Divider(height: 24),
                         Text(
                           strings.masbooqRakAhN(n),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: pine,
+                            color: context.colors.primary,
                           ),
                         ),
                         text(unitSummary(plan, n)),
@@ -133,7 +133,7 @@ extension _MasbooqGuide on _AcademyState {
                     ],
                   ),
                 ),
-                color: const Color(0xffd2efe5),
+                color: context.colors.primaryContainer,
               ),
               gap,
               text(strings.masbooqForFullLengthDailyFardPrayersJoining),

@@ -6,9 +6,9 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'corpus.dart';
-import 'daily.dart' show gap, gold, muted, titleStyle;
-import 'main.dart' show pine;
+import 'daily.dart' show gap, titleStyle;
 import 'ornament.dart';
 import 'recitation.dart';
 import 'topic_catalog.dart';
@@ -91,8 +91,8 @@ class _QuranTopicsState extends State<QuranTopics> {
                   ),
                   Text(
                     '${matches.length}',
-                    style: const TextStyle(
-                      color: muted,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -114,7 +114,7 @@ class _QuranTopicsState extends State<QuranTopics> {
                 textInputAction: TextInputAction.search,
                 onChanged: (_) => filter(selected),
                 decoration: InputDecoration(
-                  fillColor: Colors.white,
+                  fillColor: context.colors.surfaceContainer,
                   hintText: strings.topicsSearch,
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: search.text.isEmpty
@@ -151,7 +151,7 @@ class _QuranTopicsState extends State<QuranTopics> {
                                   style: Theme.of(context).textTheme.labelLarge
                                       ?.copyWith(
                                         fontWeight: FontWeight.w600,
-                                        color: pine,
+                                        color: context.colors.primary,
                                       ),
                                 ),
                                 onSelected: (on) => filter(on ? group : null),
@@ -166,7 +166,9 @@ class _QuranTopicsState extends State<QuranTopics> {
                         child: Center(
                           child: Text(
                             strings.topicsEmpty,
-                            style: const TextStyle(color: muted),
+                            style: TextStyle(
+                              color: context.colors.onSurfaceVariant,
+                            ),
                           ),
                         ),
                       ),
@@ -193,7 +195,7 @@ class _TopicTile extends StatelessWidget {
     final title = topic.title(language);
     final arabic = topic.title(AppLanguage.arabic);
     return Card(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 10),
@@ -213,8 +215,8 @@ class _TopicTile extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           '${topic.count}',
-                          style: const TextStyle(
-                            color: pine,
+                          style: TextStyle(
+                            color: context.colors.primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -223,7 +225,10 @@ class _TopicTile extends StatelessWidget {
                   ),
                   Text(
                     language.strings.quranAyahs,
-                    style: const TextStyle(color: muted, fontSize: 12),
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -237,8 +242,8 @@ class _TopicTile extends StatelessWidget {
                       Text(
                         arabic,
                         textDirection: TextDirection.rtl,
-                        style: const TextStyle(
-                          color: pine,
+                        style: TextStyle(
+                          color: context.colors.primary,
                           fontFamily: 'NotoNaskh',
                           fontSize: 20,
                           height: 1.6,
@@ -247,7 +252,11 @@ class _TopicTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 20, color: muted),
+              Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: context.colors.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -437,7 +446,11 @@ class _TopicPageState extends State<_TopicPage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Icon(Icons.headphones_outlined, size: 20, color: muted),
+            Icon(
+              Icons.headphones_outlined,
+              size: 20,
+              color: context.colors.onSurfaceVariant,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: DropdownButtonHideUnderline(
@@ -451,7 +464,7 @@ class _TopicPageState extends State<_TopicPage> {
                         value: i,
                         child: Text(
                           reciters.keys.elementAt(i),
-                          style: const TextStyle(color: pine),
+                          style: TextStyle(color: context.colors.primary),
                         ),
                       ),
                   ],
@@ -467,7 +480,10 @@ class _TopicPageState extends State<_TopicPage> {
         ),
         Text(
           '${strings.topicsEdition} · QuranEnc.com ${edition.version}',
-          style: const TextStyle(color: muted, fontSize: 13),
+          style: TextStyle(
+            color: context.colors.onSurfaceVariant,
+            fontSize: 13,
+          ),
         ),
         Wrap(
           alignment: WrapAlignment.spaceBetween,

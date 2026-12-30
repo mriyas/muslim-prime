@@ -7,9 +7,9 @@ import 'package:line_icons/line_icons.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'corpus.dart';
-import 'daily.dart' show gap, gold, muted, titleStyle;
-import 'main.dart' show pine;
+import 'daily.dart' show gap, titleStyle;
 import 'name_catalog.dart';
 import 'ornament.dart';
 import 'recitation.dart';
@@ -415,7 +415,7 @@ class _NamesLibraryState extends State<NamesLibrary> {
           onTap: pause,
           onChanged: filter,
           decoration: InputDecoration(
-            fillColor: Colors.white,
+            fillColor: context.colors.surfaceContainer,
             hintText: strings.namesSearch,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: query.isEmpty
@@ -466,16 +466,16 @@ class _NameTile extends StatelessWidget {
           textDirection: language == AppLanguage.arabic
               ? TextDirection.rtl
               : TextDirection.ltr,
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: context.colors.onSurfaceVariant),
         ),
       ],
     );
     final arabic = Text(
       name.arabic,
       textDirection: TextDirection.rtl,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'NotoNaskh',
-        color: pine,
+        color: context.colors.primary,
         fontSize: 28,
         height: 1.65,
       ),
@@ -484,7 +484,9 @@ class _NameTile extends StatelessWidget {
       selected: active,
       child: Card(
         elevation: 0,
-        color: active ? const Color(0xfffff1cf) : Colors.white,
+        color: active
+            ? context.colors.goldSurface
+            : context.colors.surfaceContainer,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: active
@@ -502,8 +504,8 @@ class _NameTile extends StatelessWidget {
                 Seal(
                   child: Text(
                     '${name.number}',
-                    style: const TextStyle(
-                      color: pine,
+                    style: TextStyle(
+                      color: context.colors.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -543,11 +545,15 @@ class _NameTile extends StatelessWidget {
                 if (active)
                   Icon(
                     paused ? Icons.pause_rounded : Icons.graphic_eq_rounded,
-                    color: pine,
+                    color: context.colors.primary,
                     size: 19,
                   )
                 else
-                  const Icon(Icons.chevron_right, color: muted, size: 19),
+                  Icon(
+                    Icons.chevron_right,
+                    color: context.colors.onSurfaceVariant,
+                    size: 19,
+                  ),
               ],
             ),
           ),
@@ -761,10 +767,17 @@ class _NameDetailState extends State<_NameDetail> {
           style: titleStyle,
         ),
         if (name.related)
-          Text(strings.namesRelatedHint, style: const TextStyle(color: muted)),
+          Text(
+            strings.namesRelatedHint,
+            style: TextStyle(color: context.colors.onSurfaceVariant),
+          ),
         Row(
           children: [
-            const Icon(Icons.headphones_outlined, size: 19, color: muted),
+            Icon(
+              Icons.headphones_outlined,
+              size: 19,
+              color: context.colors.onSurfaceVariant,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: DropdownButtonHideUnderline(
@@ -778,7 +791,7 @@ class _NameDetailState extends State<_NameDetail> {
                         value: i,
                         child: Text(
                           reciters.keys.elementAt(i),
-                          style: const TextStyle(color: pine),
+                          style: TextStyle(color: context.colors.primary),
                         ),
                       ),
                   ],

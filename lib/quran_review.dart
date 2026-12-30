@@ -128,9 +128,9 @@ extension _ReviewActions on _ReadingState {
         const SizedBox(width: 5),
         Text(
           '$n $label',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: ink,
+            color: context.colors.onSurface,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -138,7 +138,7 @@ extension _ReviewActions on _ReadingState {
     );
     return Material(
       key: const ValueKey('recitation-review'),
-      color: const Color(0xffeef5ef),
+      color: context.colors.surfaceContainerHigh,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 9),
         child: Column(
@@ -173,14 +173,18 @@ extension _ReviewActions on _ReadingState {
                   count(orange, strings.quranOrange, MatchBand.orange.fill),
                   count(reds, strings.quranRed, MatchBand.red.fill),
                   if (ungraded > 0)
-                    count(ungraded, strings.quranAiMissed, muted),
+                    count(
+                      ungraded,
+                      strings.quranAiMissed,
+                      context.colors.onSurfaceVariant,
+                    ),
                 ],
               ),
               const SizedBox(height: 8),
               if (misses.isNotEmpty)
                 Text(
                   strings.quranTapARedOrOrangeWordTo,
-                  style: const TextStyle(fontSize: 13, color: pine),
+                  style: TextStyle(fontSize: 13, color: context.colors.primary),
                 ),
               FilledButton.icon(
                 key: const ValueKey('review-list'),
@@ -243,7 +247,7 @@ extension _ReviewActions on _ReadingState {
                       final last = attempts[point];
                       return FutureBuilder<List<String>>(
                         future: cache.putIfAbsent(id, () => words(id)),
-                        builder: (_, snap) {
+                        builder: (context, snap) {
                           final line = snap.data;
                           final word = line != null && index < line.length
                               ? line[index]
@@ -252,8 +256,10 @@ extension _ReviewActions on _ReadingState {
                             key: ValueKey(('review', point)),
                             leading: CircleAvatar(
                               backgroundColor:
-                                  band?.fill ?? const Color(0xffe9edee),
-                              foregroundColor: band?.text ?? muted,
+                                  band?.fill ??
+                                  context.colors.surfaceContainerHigh,
+                              foregroundColor:
+                                  band?.text ?? context.colors.onSurfaceVariant,
                               child: grade == null
                                   ? const Icon(Icons.hearing_disabled_rounded)
                                   : FittedBox(child: Text('$grade%')),
@@ -269,9 +275,9 @@ extension _ReviewActions on _ReadingState {
                             subtitle: Text(
                               '${grade == null ? "${strings.quranAiMissed}  ·  " : ""}${reference(id)}  ·  ${strings.quranWord2} ${index + 1}${last == null ? "" : "    ↻ $last%"}',
                             ),
-                            trailing: const Icon(
+                            trailing: Icon(
                               Icons.volume_up_rounded,
-                              color: pine,
+                              color: context.colors.primary,
                             ),
                             onTap: word == null
                                 ? null
@@ -481,8 +487,8 @@ class _WordPracticeState extends State<_WordPractice> {
                 else
                   Text(
                     strings.quranAiMissed,
-                    style: const TextStyle(
-                      color: muted,
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
                       fontWeight: FontWeight.bold,
                     ),
                   ),

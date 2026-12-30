@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_theme.dart';
 import 'localized_content.dart';
 
 class LaunchSplash extends StatefulWidget {
@@ -52,9 +53,9 @@ class _LaunchSplashState extends State<LaunchSplash> {
   }
 
   Widget _buildWelcome() => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
+    value: systemBars(context.colors.brightness),
     child: ColoredBox(
-      color: const Color(0xff002a13),
+      color: context.colors.surface,
       child: SafeArea(
         child: FractionallySizedBox(
           alignment: Alignment.topCenter,
@@ -68,11 +69,11 @@ class _LaunchSplashState extends State<LaunchSplash> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildArtwork(),
-                const Text(
+                Text(
                   'السَّلَامُ عَلَيْكُمْ',
                   textDirection: TextDirection.rtl,
                   style: TextStyle(
-                    color: Color(0xffffdf94),
+                    color: context.colors.brass,
                     fontFamily: 'NotoNaskh',
                     fontSize: 36,
                     height: 1.6,
@@ -81,8 +82,8 @@ class _LaunchSplashState extends State<LaunchSplash> {
                 ),
                 Text(
                   interfaceStrings(context, 0).studyPeaceBeUponYou,
-                  style: const TextStyle(
-                    color: Color(0xfffff7e4),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: context.colors.onSurface,
                     fontSize: 17,
                     fontWeight: FontWeight.w400,
                     letterSpacing: 0.6,
@@ -97,34 +98,33 @@ class _LaunchSplashState extends State<LaunchSplash> {
     ),
   );
 
-  Widget _buildArtwork() => ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (bounds) => const RadialGradient(
-      colors: [Colors.white, Colors.transparent],
-      stops: [0.9, 1],
-    ).createShader(bounds),
-    child: Image.asset(
-      'assets/prime_splash.png',
-      width: 340,
-      height: 340,
-      semanticLabel: 'Muslim Prime',
-      frameBuilder: (_, child, frame, _) {
-        // Start timing only once the artwork has decoded.
-        if (frame != null) _startHold();
-        return child;
-      },
-      errorBuilder: (_, _, _) {
-        _startHold();
-        return const SizedBox.square(
-          dimension: 340,
-          child: Center(
-            child: Text(
-              'Muslim Prime',
-              style: TextStyle(color: Colors.white, fontSize: 26),
+  Widget _buildArtwork() => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(58),
+      child: Image.asset(
+        'assets/prime_splash.png',
+        width: 340,
+        height: 340,
+        semanticLabel: 'Muslim Prime',
+        frameBuilder: (_, child, frame, _) {
+          // Start timing only once the artwork has decoded.
+          if (frame != null) _startHold();
+          return child;
+        },
+        errorBuilder: (_, _, _) {
+          _startHold();
+          return SizedBox.square(
+            dimension: 340,
+            child: Center(
+              child: Text(
+                'Muslim Prime',
+                style: TextStyle(color: context.colors.primary, fontSize: 26),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }

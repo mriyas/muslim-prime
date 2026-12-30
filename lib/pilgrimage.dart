@@ -146,9 +146,9 @@ class _PilgrimageState extends State<_Pilgrimage> {
                 Seal(
                   child: Text(
                     two(index + 1),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: ink,
+                      color: context.colors.onSurface,
                     ),
                   ),
                 ),
@@ -160,13 +160,17 @@ class _PilgrimageState extends State<_Pilgrimage> {
                     onChanged: (v) => change(r, v! ? 1 : 0),
                   )
                 else if (value(r) == 7)
-                  const Icon(Icons.check_circle, color: pine),
+                  Icon(Icons.check_circle, color: context.colors.primary),
               ],
             ),
             const SizedBox(height: 10),
             Text(
               r.body,
-              style: const TextStyle(height: 1.5, color: ink, fontSize: 15),
+              style: TextStyle(
+                height: 1.5,
+                color: context.colors.onSurface,
+                fontSize: 15,
+              ),
             ),
             if (r.count) ...[
               gap,

@@ -47,7 +47,7 @@ extension _Journey on _DailyState {
     if (!mounted) return;
     await page(
       journey,
-      (_) => ListView(
+      (context) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
           _banner(
@@ -68,28 +68,28 @@ extension _Journey on _DailyState {
                   scanner,
                   strings.journeyCheckALabelOnThisDevice,
                   Icons.document_scanner_outlined,
-                  const Color(0xffd8f2e6),
+                  context.colors.primaryContainer,
                   () => page(scanner, (_) => _Scanner(this)),
                 ),
                 (
                   travel,
                   strings.journeyDestinationPrayersAndQibla,
                   Icons.flight_takeoff_rounded,
-                  const Color(0xffdbeafc),
+                  context.colors.blueSurface,
                   () => page(travel, (_) => _Planner(this, store)),
                 ),
                 (
                   umrah,
                   strings.journeyRitesAndTwoSevenCountTrackers,
                   Icons.architecture_rounded,
-                  const Color(0xfffce8c8),
+                  context.colors.goldSurface,
                   () => page(umrah, (_) => _Pilgrimage(this, store, false)),
                 ),
                 (
                   hajj,
                   strings.journeyTamattuADayByDayGuide,
                   Icons.landscape_outlined,
-                  const Color(0xffe7e2fa),
+                  context.colors.violetSurface,
                   () => page(hajj, (_) => _Pilgrimage(this, store, true)),
                 ),
               ]) ...[
@@ -106,12 +106,15 @@ extension _Journey on _DailyState {
                     color: bg,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(icon, color: pine),
+                  child: Icon(icon, color: context.colors.primary),
                 ),
                 title: Text(title, style: titleStyle),
                 subtitle: Text(
                   subtitle,
-                  style: const TextStyle(color: muted, height: 1.4),
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
+                    height: 1.4,
+                  ),
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: action,
@@ -149,7 +152,7 @@ extension _Journey on _DailyState {
   }) => FilledButton.icon(
     style: FilledButton.styleFrom(
       backgroundColor: light ? gold : pine,
-      foregroundColor: light ? ink : Colors.white,
+      foregroundColor: light ? pine : Colors.white,
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
     ),
     onPressed: action,
@@ -393,7 +396,7 @@ class _MosqueState extends State<_Mosques> {
                   label: Text('$n km'),
                   selected: n == radius,
                   showCheckmark: false,
-                  backgroundColor: paper,
+                  backgroundColor: context.colors.surface,
                   onSelected: busy
                       ? null
                       : (_) => setState(() {
@@ -511,7 +514,10 @@ class _ScannerState extends State<_Scanner> {
         if (text.isNotEmpty)
           Text(
             strings.journeyPasteTheCopiedTextIntoHalalCheck,
-            style: const TextStyle(color: muted, height: 1.4),
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
+              height: 1.4,
+            ),
           ),
       ],
     );
@@ -609,7 +615,7 @@ class _ScannerState extends State<_Scanner> {
             ] else if (error != null) ...[
               Text(
                 error!,
-                style: const TextStyle(color: Color(0xffa34022), height: 1.5),
+                style: TextStyle(color: context.colors.error, height: 1.5),
               ),
               onlineCheck(),
               gap,
@@ -621,10 +627,10 @@ class _ScannerState extends State<_Scanner> {
                     title,
                     style: titleStyle.copyWith(
                       color: report.flags.first.isNotEmpty
-                          ? const Color(0xffa34022)
+                          ? context.colors.error
                           : report.review
-                          ? const Color(0xff895306)
-                          : pine,
+                          ? context.colors.brass
+                          : context.colors.primary,
                     ),
                   ),
                   if (!report.recognized)
@@ -645,10 +651,10 @@ class _ScannerState extends State<_Scanner> {
                                 : Icons.notes_rounded,
                             size: 20,
                             color: i < 2
-                                ? const Color(0xffa34022)
+                                ? context.colors.error
                                 : i < 5
-                                ? const Color(0xff895306)
-                                : muted,
+                                ? context.colors.brass
+                                : context.colors.onSurfaceVariant,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -679,7 +685,10 @@ class _ScannerState extends State<_Scanner> {
                   const Divider(height: 24),
                   Text(
                     strings.journeyOnlyListedMatchesWereCheckedVerifyThe,
-                    style: const TextStyle(color: muted, height: 1.45),
+                    style: TextStyle(
+                      color: context.colors.onSurfaceVariant,
+                      height: 1.45,
+                    ),
                   ),
                 ]),
               ),
@@ -709,7 +718,10 @@ class _ScannerState extends State<_Scanner> {
                   scanned
                       ? strings.journeyReviewTheExtractedTextAndCorrectAny
                       : strings.journeyUseACloseUpOfLatinScript,
-                  style: const TextStyle(color: muted, height: 1.4),
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
+                    height: 1.4,
+                  ),
                 ),
                 gap,
                 TextField(
@@ -919,7 +931,7 @@ class _PlannerState extends State<_Planner> {
           ),
           Text(
             strings.journeyCheckTheLocalUtcOffsetForYour,
-            style: const TextStyle(color: muted),
+            style: TextStyle(color: context.colors.onSurfaceVariant),
           ),
           gap,
           h._button(
@@ -937,7 +949,7 @@ class _PlannerState extends State<_Planner> {
             ),
             Text(
               strings.journeyClockwiseFromTrueNorth,
-              style: const TextStyle(color: muted),
+              style: TextStyle(color: context.colors.onSurfaceVariant),
             ),
             const Divider(height: 24),
             if (times == null)
@@ -949,7 +961,7 @@ class _PlannerState extends State<_Planner> {
                   child: Row(
                     children: [
                       Expanded(child: Text(h.strings.prayerLabels[i])),
-                      _prayerTime(time),
+                      _prayerTime(context, time),
                     ],
                   ),
                 ),

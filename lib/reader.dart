@@ -48,7 +48,6 @@ class PassageView extends StatelessWidget {
           ][local]
         : strings.mainExplanation;
     return Card(
-      color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: ExpansionTile(

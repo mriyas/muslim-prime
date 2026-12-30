@@ -30,10 +30,12 @@ extension _PrayerTypes on _AcademyState {
               children: [
                 text(body),
                 gap,
-                Text(
-                  source,
-                  style: const TextStyle(color: muted),
-                  textDirection: TextDirection.ltr,
+                Builder(
+                  builder: (context) => Text(
+                    source,
+                    style: TextStyle(color: context.colors.onSurfaceVariant),
+                    textDirection: TextDirection.ltr,
+                  ),
                 ),
                 if (form != null)
                   TextButton.icon(

@@ -240,7 +240,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                         isSelected: c.vibration,
                         onPressed: () =>
                             change(() => c.vibration = !c.vibration),
-                        color: c.vibration ? pine : muted,
+                        color: c.vibration
+                            ? context.colors.primary
+                            : context.colors.onSurfaceVariant,
                         icon: const Icon(Icons.smartphone_outlined),
                         selectedIcon: const Icon(Icons.vibration_rounded),
                       ),
@@ -327,9 +329,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                                 Text(
                                   s.tasError,
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
+                                  style: TextStyle(color: context.colors.error),
                                 ),
                               if (!focus) ...[
                                 const SizedBox(height: 6),
@@ -361,7 +361,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
         : math.min(pending, counter.goal - counter.progress);
     Widget mode(bool mic, String text, IconData icon) {
       final selected = mic == active;
-      final foreground = selected ? Colors.white : pine;
+      final foreground = selected
+          ? context.colors.onPrimary
+          : context.colors.primary;
       return Expanded(
         child: Semantics(
           selected: selected,
@@ -372,10 +374,12 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                 : active
                 ? voice!.finish
                 : startVoice,
-            icon: Icon(icon, size: 19, color: selected ? gold : pine),
+            icon: Icon(icon, size: 19, color: foreground),
             label: Text(text, textAlign: TextAlign.center),
             style: TextButton.styleFrom(
-              backgroundColor: selected ? pine : Colors.transparent,
+              backgroundColor: selected
+                  ? context.colors.primary
+                  : Colors.transparent,
               foregroundColor: foreground,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
               minimumSize: const Size(0, 42),
@@ -392,7 +396,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
           margin: const EdgeInsets.only(top: 4),
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: const Color(0xffe4ede6),
+            color: context.colors.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(27),
           ),
           child: Row(
@@ -455,7 +459,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                             height: 4 + factor * (3 + 15 * amplitude),
                             margin: const EdgeInsets.symmetric(horizontal: 1),
                             decoration: BoxDecoration(
-                              color: pine,
+                              color: context.colors.primary,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -482,8 +486,8 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                             VoiceStatus.finishing => s.tasVoiceFinishing,
                           },
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: pine,
+                          style: TextStyle(
+                            color: context.colors.primary,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -521,7 +525,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                         child: ChoiceChip(
                           key: ValueKey('tasbeeh.choice.$id'),
                           showCheckmark: false,
-                          selectedColor: pine,
+                          selectedColor: context.colors.primary,
                           label: ConstrainedBox(
                             constraints: BoxConstraints(
                               maxWidth: MediaQuery.sizeOf(context).width * .44,
@@ -532,8 +536,8 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: counter.selected == id
-                                    ? Colors.white
-                                    : ink,
+                                    ? context.colors.onPrimary
+                                    : context.colors.onSurface,
                               ),
                             ),
                           ),
@@ -555,7 +559,10 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                       gradient: LinearGradient(
                         begin: AlignmentDirectional.centerStart,
                         end: AlignmentDirectional.centerEnd,
-                        colors: [paper.withValues(alpha: 0), paper],
+                        colors: [
+                          context.colors.surface.withValues(alpha: 0),
+                          context.colors.surface,
+                        ],
                       ),
                     ),
                   ),
@@ -757,7 +764,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                                         ? pine
                                         : i == c.step
                                         ? gold
-                                        : const Color(0xffe5ede7),
+                                        : context.colors.surfaceContainerHigh,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
@@ -766,7 +773,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                                       fontWeight: FontWeight.w700,
                                       color: i < c.step || c.finished
                                           ? Colors.white
-                                          : ink,
+                                          : i == c.step
+                                          ? pine
+                                          : context.colors.onSurface,
                                     ),
                                   ),
                                 ),

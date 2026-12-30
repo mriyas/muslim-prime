@@ -14,13 +14,21 @@ class _ReportCard extends StatelessWidget {
   final bool expanded;
   final ValueChanged<bool> onExpansionChanged;
 
-  Widget section(String label, HadithText edition, Widget child) => Column(
+  Widget section(
+    BuildContext context,
+    String label,
+    HadithText edition,
+    Widget child,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Divider(height: 30),
       Text(
         '$label · ${edition.language.label}',
-        style: const TextStyle(fontWeight: FontWeight.bold, color: pine),
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: context.colors.primary,
+        ),
       ),
       const SizedBox(height: 8),
       child,
@@ -31,7 +39,6 @@ class _ReportCard extends StatelessWidget {
     value,
     textDirection: edition.rtl ? TextDirection.rtl : TextDirection.ltr,
     style: const TextStyle(
-      color: ink,
       height: 1.7,
       fontSize: 16,
       fontFamilyFallback: ['NotoNaskh'],
@@ -57,7 +64,6 @@ class _ReportCard extends StatelessWidget {
     final commentary = report.commentary;
     final direction = reading.rtl ? TextDirection.rtl : TextDirection.ltr;
     return Card(
-      color: Colors.white,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       margin: const EdgeInsets.only(bottom: 14),
@@ -77,8 +83,8 @@ class _ReportCard extends StatelessWidget {
               language == AppLanguage.arabic || language == AppLanguage.urdu
               ? TextAlign.right
               : TextAlign.left,
-          style: const TextStyle(
-            color: muted,
+          style: TextStyle(
+            color: context.colors.onSurfaceVariant,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -92,12 +98,12 @@ class _ReportCard extends StatelessWidget {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               textDirection: direction,
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontFamilyFallback: ['NotoNaskh'],
                 height: 1.5,
                 fontSize: 16,
-                color: ink,
+                color: context.colors.onSurface,
               ),
             ),
             const SizedBox(height: 8),
@@ -108,11 +114,14 @@ class _ReportCard extends StatelessWidget {
               children: [
                 Text(
                   strings.hadithGrade,
-                  style: const TextStyle(color: muted, fontSize: 13),
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: const Color(0xffe1f2ea),
+                    color: context.colors.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Padding(
@@ -123,10 +132,10 @@ class _ReportCard extends StatelessWidget {
                     child: Text(
                       reading.grade,
                       textDirection: direction,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontFamilyFallback: ['NotoNaskh'],
-                        color: pine,
+                        color: context.colors.primary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -141,8 +150,8 @@ class _ReportCard extends StatelessWidget {
           Text(
             reading.attribution,
             textDirection: direction,
-            style: const TextStyle(
-              color: muted,
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
               height: 1.6,
               fontFamilyFallback: ['NotoNaskh'],
             ),
@@ -158,6 +167,7 @@ class _ReportCard extends StatelessWidget {
           ),
           if (reading != original)
             section(
+              context,
               strings.quranTranslation,
               reading,
               text(reading.text, reading),
@@ -165,9 +175,10 @@ class _ReportCard extends StatelessWidget {
           else if (language != AppLanguage.arabic)
             Text(
               strings.readerTranslationUnavailableArabicOriginal,
-              style: const TextStyle(color: muted),
+              style: TextStyle(color: context.colors.onSurfaceVariant),
             ),
           section(
+            context,
             strings.mainExplanation,
             commentary,
             text(commentary.explanation, commentary),
@@ -207,10 +218,13 @@ class _ReportCard extends StatelessWidget {
               text(original.reference, original),
             ),
           const Divider(height: 24),
-          const Text(
+          Text(
             'HadeethEnc.com',
             textAlign: TextAlign.center,
-            style: TextStyle(color: muted, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              color: context.colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           for (final edition in {original, reading, commentary})
             Text(
@@ -218,7 +232,7 @@ class _ReportCard extends StatelessWidget {
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: muted),
+                  ?.copyWith(color: context.colors.onSurfaceVariant),
             ),
         ],
       ),

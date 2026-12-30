@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
+
 const readingFonts = {
   'QPCHafs': 'QPC Hafs',
   'Madina': 'New Madina',
@@ -43,7 +45,10 @@ List<TextSpan> readingSpans(String family, String text) {
     return [
       for (final (i, phrase) in text.split('،').indexed) ...[
         if (i > 0)
-          const TextSpan(text: '،', style: TextStyle(fontFamily: 'NotoNaskh')),
+          const TextSpan(
+            text: '،',
+            style: TextStyle(fontFamily: 'NotoNaskh'),
+          ),
         ...readingSpans(family, phrase),
       ],
     ];
@@ -157,12 +162,11 @@ List<TextSpan> highlightedReadingSpans(
       else
         TextSpan(
           text: match[0],
-          style: TextStyle(
-            fontFamily: readingFont(family, match[0]!),
-            backgroundColor: highlights.contains(index++)
-                ? const Color(0xffffdf9b)
-                : null,
-          ),
+          style:
+              (highlights.contains(index++)
+                      ? const TextStyle(color: pine, backgroundColor: gold)
+                      : const TextStyle())
+                  .copyWith(fontFamily: readingFont(family, match[0]!)),
         ),
   ];
 }

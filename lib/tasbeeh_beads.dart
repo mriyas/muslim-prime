@@ -45,7 +45,7 @@ class _BeadCounter extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: Material(
-          color: const Color(0xfffffefa),
+          color: context.colors.surfaceContainer,
           elevation: 5,
           shadowColor: const Color(0x33104e43),
           shape: const CircleBorder(),
@@ -54,8 +54,8 @@ class _BeadCounter extends StatelessWidget {
             onTap: done ? null : tap,
             enableFeedback: false,
             customBorder: const CircleBorder(),
-            splashColor: const Color(0x15104e43),
-            highlightColor: const Color(0x09104e43),
+            splashColor: context.colors.primary.withValues(alpha: .09),
+            highlightColor: context.colors.primary.withValues(alpha: .04),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -84,18 +84,18 @@ class _BeadCounter extends StatelessWidget {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.check_circle_rounded,
-                                  color: pine,
+                                  color: context.colors.primary,
                                   size: 17,
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
                                   done ? s.tasComplete : s.tasReached,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: pine,
+                                    color: context.colors.primary,
                                   ),
                                 ),
                               ],
@@ -109,7 +109,7 @@ class _BeadCounter extends StatelessWidget {
                             '$number',
                             textDirection: TextDirection.ltr,
                             style: TextStyle(
-                              color: pine,
+                              color: context.colors.primary,
                               fontSize: number > 9999
                                   ? 46
                                   : number > 999
@@ -126,8 +126,8 @@ class _BeadCounter extends StatelessWidget {
                           Text(
                             target,
                             textDirection: goal == 0 ? null : TextDirection.ltr,
-                            style: const TextStyle(
-                              color: muted,
+                            style: TextStyle(
+                              color: context.colors.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
                               fontSize: 17,
                             ),

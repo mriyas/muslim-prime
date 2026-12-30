@@ -6,13 +6,13 @@ const _subjects = [
   Icons.graphic_eq_rounded,
   Icons.route_rounded,
 ];
-const _tints = [
-  Color(0xffffe7c2),
-  Color(0xffd2efe5),
-  Color(0xffe6e3ff),
-  Color(0xffd9eaf9),
-];
-const _inks = [Color(0xff8f4e0d), pine, Color(0xff554798), Color(0xff265a85)];
+
+(Color, Color) _trackColors(ColorScheme colors, int track) => switch (track) {
+  0 => (colors.goldSurface, colors.brass),
+  1 => (colors.primaryContainer, colors.primary),
+  2 => (colors.violetSurface, colors.violet),
+  _ => (colors.blueSurface, colors.blue),
+};
 
 class _BookArt extends CustomPainter {
   const _BookArt();
@@ -184,25 +184,28 @@ class _AcademyState extends State<_Academy> {
     if (mounted) setState(() {});
   }
 
-  Widget art(int track, {double size = 48}) => Container(
-    height: size,
-    width: size,
-    decoration: BoxDecoration(
-      color: _tints[track],
-      borderRadius: BorderRadius.circular(17),
-    ),
-    child: Icon(_subjects[track], color: _inks[track], size: size * .53),
+  Widget art(int track, {double size = 48}) => Builder(
+    builder: (context) {
+      final (background, icon) = _trackColors(context.colors, track);
+      return Container(
+        height: size,
+        width: size,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(17),
+        ),
+        child: Icon(_subjects[track], color: icon, size: size * .53),
+      );
+    },
   );
-  Widget text(String value) => Text(
-    value,
-    style: const TextStyle(fontSize: 16, height: 1.55, color: ink),
-  );
+  Widget text(String value) =>
+      Text(value, style: const TextStyle(fontSize: 16, height: 1.55));
   Widget meter(double value, {bool dark = false}) => LinearProgressIndicator(
     value: value,
     borderRadius: BorderRadius.circular(12),
     minHeight: 6,
-    color: dark ? gold : pine,
-    backgroundColor: dark ? Colors.white24 : const Color(0xffe1eee8),
+    color: dark ? gold : null,
+    backgroundColor: dark ? Colors.white24 : null,
   );
   Widget panel(List<Widget> items) => home.panel(
     Padding(
@@ -215,18 +218,24 @@ class _AcademyState extends State<_Academy> {
   );
   Widget heading(String value) =>
       Text(value, style: titleStyle.copyWith(fontSize: 21));
-  Widget sample(String value) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-    margin: const EdgeInsets.only(bottom: 16),
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: const Color(0xfffff5df),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: ArabicPassage(
-      value,
-      selectable: false,
-      style: const TextStyle(fontSize: 34, height: 2, color: ink),
+  Widget sample(String value) => Builder(
+    builder: (context) => Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      margin: const EdgeInsets.only(bottom: 16),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: context.colors.goldSurface,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: ArabicPassage(
+        value,
+        selectable: false,
+        style: TextStyle(
+          fontSize: 34,
+          height: 2,
+          color: context.colors.onSurface,
+        ),
+      ),
     ),
   );
   Widget action(String title, IconData icon, VoidCallback onTap) =>
@@ -305,8 +314,8 @@ class _AcademyState extends State<_Academy> {
                 const Spacer(),
                 Text(
                   '$n / ${collection.length}',
-                  style: const TextStyle(
-                    color: muted,
+                  style: TextStyle(
+                    color: context.colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -315,7 +324,13 @@ class _AcademyState extends State<_Academy> {
             gap,
             Text(path(i), style: titleStyle),
             const SizedBox(height: 3),
-            Text(subtitle, style: const TextStyle(color: muted, height: 1.45)),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: context.colors.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
             gap,
             meter(n / collection.length),
           ],
@@ -360,7 +375,7 @@ class _AcademyState extends State<_Academy> {
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: gold,
-              foregroundColor: ink,
+              foregroundColor: pine,
             ),
             onPressed: () => resume == null ? openQuizzes() : study(resume),
             icon: const Icon(Icons.play_arrow_rounded),
@@ -439,8 +454,8 @@ class _AcademyState extends State<_Academy> {
                           ? const Icon(Icons.check_rounded)
                           : Text(
                               two(j + 1),
-                              style: const TextStyle(
-                                color: pine,
+                              style: TextStyle(
+                                color: c.colors.primary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -522,7 +537,7 @@ class _AcademyState extends State<_Academy> {
                       label: letter(i),
                       child: Material(
                         borderRadius: BorderRadius.circular(15),
-                        color: selected == i ? pine : Colors.white,
+                        color: selected == i ? pine : c.colors.surfaceContainer,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(15),
                           onTap: () => update(() => selected = i),
@@ -534,7 +549,9 @@ class _AcademyState extends State<_Academy> {
                                 style: TextStyle(
                                   fontSize: 27,
                                   height: 1.6,
-                                  color: selected == i ? gold : ink,
+                                  color: selected == i
+                                      ? gold
+                                      : c.colors.onSurface,
                                 ),
                               ),
                             ),
@@ -553,8 +570,12 @@ class _AcademyState extends State<_Academy> {
     );
   }
 
-  Widget hint(String s) =>
-      Text(s, style: const TextStyle(color: muted, height: 1.5));
+  Widget hint(String s) => Builder(
+    builder: (context) => Text(
+      s,
+      style: TextStyle(color: context.colors.onSurfaceVariant, height: 1.5),
+    ),
+  );
   String quizName(int i) => i < 4
       ? path(i)
       : i == 4
@@ -646,6 +667,7 @@ class _AcademyState extends State<_Academy> {
   }
 
   Widget options(
+    BuildContext context,
     _QuestionData q,
     List<int> order,
     int? choice,
@@ -675,8 +697,8 @@ class _AcademyState extends State<_Academy> {
                           ? Icons.cancel_outlined
                           : Icons.radio_button_unchecked,
                       color: choice == index && index != 0
-                          ? const Color(0xffa64129)
-                          : pine,
+                          ? context.colors.error
+                          : context.colors.primary,
                       size: 21,
                     ),
                     const SizedBox(width: 12),
@@ -687,8 +709,8 @@ class _AcademyState extends State<_Academy> {
                           ? ArabicPassage(
                               q.choices[index],
                               selectable: false,
-                              style: const TextStyle(
-                                color: ink,
+                              style: TextStyle(
+                                color: context.colors.onSurface,
                                 fontSize: 22,
                                 height: 1.6,
                               ),
@@ -699,10 +721,10 @@ class _AcademyState extends State<_Academy> {
                 ),
               ),
               color: choice != null && index == 0
-                  ? const Color(0xffd2efde)
+                  ? context.colors.primaryContainer
                   : choice == index
-                  ? const Color(0xffffe4da)
-                  : Colors.white,
+                  ? context.colors.errorContainer
+                  : context.colors.surfaceContainer,
               tap: choice == null ? () => answer(index) : null,
             ),
           ),
@@ -713,10 +735,10 @@ class _AcademyState extends State<_Academy> {
             choice == 0
                 ? strings.learningCorrect
                 : strings.learningReviewTheHighlightedAnswer,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: pine,
+              color: context.colors.primary,
             ),
           ),
       ],
@@ -807,7 +829,7 @@ class _LessonViewState extends State<_LessonView> {
             Expanded(child: hub.heading(strings.contentLabel(e.title[lang]))),
             Text(
               '${index + 1} / ${track.length}',
-              style: const TextStyle(color: muted),
+              style: TextStyle(color: context.colors.onSurfaceVariant),
             ),
           ],
         ),
@@ -819,8 +841,8 @@ class _LessonViewState extends State<_LessonView> {
           if (e.track == 3 && e.example.isNotEmpty)
             Text(
               '${e.example} ${strings.learningCe}',
-              style: const TextStyle(
-                color: pine,
+              style: TextStyle(
+                color: context.colors.primary,
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
@@ -869,7 +891,7 @@ class _LessonViewState extends State<_LessonView> {
             ),
         ]),
         gap,
-        hub.options(hub.question(e), order, choice, (v) {
+        hub.options(context, hub.question(e), order, choice, (v) {
           setState(() => choice = v);
           hub.remember(e, v == 0);
           if (v == 0) hub.mark(e);
@@ -1020,7 +1042,7 @@ class _QuizState extends State<_Quiz> {
           hub.meter((index + 1) / items.length),
           gap,
           if (q.sample != null) hub.sample(q.sample!),
-          hub.options(q, order, choice, answer),
+          hub.options(context, q, order, choice, answer),
           if (choice != null) ...[
             gap,
             hub.panel([hub.text(q.explanation)]),

@@ -135,13 +135,13 @@ class _ReadingState extends State<_Reading> {
   }
 
   Widget paceBar() => Material(
-    color: const Color(0xffe5eee8),
+    color: context.colors.surfaceContainerHigh,
     child: Row(
       children: [
         IconButton(
           tooltip: strings.quranPauseScrolling,
           onPressed: halt,
-          icon: const Icon(Icons.pause_circle_filled, color: pine),
+          icon: Icon(Icons.pause_circle_filled, color: context.colors.primary),
         ),
         const Icon(Icons.remove, size: 16),
         Expanded(
@@ -159,7 +159,7 @@ class _ReadingState extends State<_Reading> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
             '${speed.round()} px/s',
-            style: const TextStyle(color: pine, fontSize: 12),
+            style: TextStyle(color: context.colors.primary, fontSize: 12),
           ),
         ),
       ],
@@ -225,7 +225,7 @@ class _ReadingState extends State<_Reading> {
   final paragraphKey = GlobalKey();
   late final flow = ScrollController(keepScrollOffset: false)
     ..addListener(flowVisible);
-  (String, double, int?, double, TextScaler)? layout;
+  (String, double, int?, double, TextScaler, ColorScheme)? layout;
   late Widget passage;
   final offsets = <int>[];
 
@@ -300,6 +300,7 @@ class _ReadingState extends State<_Reading> {
         track,
         constraints.maxWidth,
         MediaQuery.textScalerOf(context),
+        context.colors,
       );
       if (layout != key) {
         if (layout == null ||
@@ -318,17 +319,26 @@ class _ReadingState extends State<_Reading> {
           final (_, body) = splitOpening(v);
           final span = TextSpan(
             style: track == v.id
-                ? const TextStyle(backgroundColor: Color(0xffdff0e8))
+                ? TextStyle(backgroundColor: context.colors.primaryContainer)
                 : widget.planner == v.id
-                ? const TextStyle(backgroundColor: Color(0xffffefc2))
+                ? TextStyle(backgroundColor: context.colors.goldSurface)
                 : null,
             children: [
               if (quarterStarts.contains(v.id) && v.id != 1)
-                const TextSpan(
+                TextSpan(
                   text: '۞ ',
-                  style: TextStyle(fontFamily: 'QPCHafs', color: _brass),
+                  style: TextStyle(
+                    fontFamily: 'QPCHafs',
+                    color: context.colors.brass,
+                  ),
                 ),
-              ..._ayahSpans(v, body.isEmpty ? v.text(2) : body, font, size),
+              ..._ayahSpans(
+                context,
+                v,
+                body.isEmpty ? v.text(2) : body,
+                font,
+                size,
+              ),
               if (v != verses.last) const TextSpan(text: ' '),
             ],
           );
@@ -341,9 +351,9 @@ class _ReadingState extends State<_Reading> {
         passage = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            surahBand(verses.first.chapter, true),
+            surahBand(context, verses.first.chapter, true),
             if (intro.isNotEmpty && body.isNotEmpty)
-              Center(child: _opening(intro, true, size)),
+              Center(child: _opening(context, intro, true, size)),
             GestureDetector(
               onTapUp: (d) => options(at(d.localPosition)),
               onLongPressStart: (d) => study(at(d.localPosition), words: true),
@@ -646,7 +656,6 @@ class _ReadingState extends State<_Reading> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: paper,
       builder: (c) => Directionality(
         textDirection: lib.direction,
         child: SafeArea(
@@ -825,7 +834,7 @@ class _ReadingState extends State<_Reading> {
   }
 
   Widget listeningNavigation() => Material(
-    color: const Color(0xfff1f5ed),
+    color: context.colors.surfaceContainerHigh,
     child: Row(
       children: [
         for (final delta in [-1, 1])
@@ -862,7 +871,7 @@ class _ReadingState extends State<_Reading> {
   );
 
   Widget listeningBar() => Material(
-    color: const Color(0xffedf5f0),
+    color: context.colors.surfaceContainerHigh,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(14, 5, 14, 8),
       child: Column(
@@ -882,9 +891,9 @@ class _ReadingState extends State<_Reading> {
                 const SizedBox(width: 6),
                 Text(
                   reference(current),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: pine,
+                    color: context.colors.primary,
                   ),
                 ),
               ],
@@ -928,13 +937,13 @@ class _ReadingState extends State<_Reading> {
               liveRegion: true,
               child: Row(
                 children: [
-                  const Icon(Icons.mic_off_rounded, color: pine),
+                  Icon(Icons.mic_off_rounded, color: context.colors.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '${strings.quranListeningStopped} · $notice',
-                      style: const TextStyle(
-                        color: pine,
+                      style: TextStyle(
+                        color: context.colors.primary,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1028,7 +1037,9 @@ class _ReadingState extends State<_Reading> {
                                   Text(
                                     gloss[i] as String,
                                     textDirection: TextDirection.ltr,
-                                    style: const TextStyle(color: muted),
+                                    style: TextStyle(
+                                      color: context.colors.onSurfaceVariant,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1118,14 +1129,17 @@ class _ReadingState extends State<_Reading> {
                             font == entry.key
                                 ? Icons.check_circle
                                 : Icons.circle_outlined,
-                            color: pine,
+                            color: c.colors.primary,
                             size: 19,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               entry.value,
-                              style: const TextStyle(fontSize: 13, color: ink),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: c.colors.onSurface,
+                              ),
                             ),
                           ),
                           Flexible(
@@ -1146,8 +1160,8 @@ class _ReadingState extends State<_Reading> {
                       ),
                     ),
                     color: font == entry.key
-                        ? const Color(0xffdceee5)
-                        : Colors.white,
+                        ? c.colors.secondaryContainer
+                        : c.colors.surfaceContainer,
                     tap: () => apply(() {
                       font = entry.key;
                       ArabicFontScope.select(context, p, font);
@@ -1196,7 +1210,7 @@ class _ReadingState extends State<_Reading> {
               }),
               Text(
                 'EveryAyah.com · ${lib.audio.saved(lib.voice, chapter)} / ${count(chapter)}',
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: c.colors.onSurfaceVariant),
               ),
               gap,
               Center(
@@ -1255,10 +1269,10 @@ class _ReadingState extends State<_Reading> {
         SelectableText(
           split < 0 ? text : text.substring(0, split),
           textDirection: TextDirection.ltr,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             height: 1.62,
-            color: Color(0xff354f4c),
+            color: context.colors.onSurfaceVariant,
           ),
         ),
         if (split >= 0)
@@ -1270,13 +1284,19 @@ class _ReadingState extends State<_Reading> {
             collapsedShape: const Border(),
             title: Text(
               l == 0 ? 'Translator’s notes' : 'വിവർത്തകന്റെ കുറിപ്പുകൾ',
-              style: const TextStyle(fontSize: 13, color: muted),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.colors.onSurfaceVariant,
+              ),
             ),
             children: [
               SelectableText(
                 text.substring(split + 2),
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(height: 1.6, color: muted),
+                style: TextStyle(
+                  height: 1.6,
+                  color: context.colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1295,19 +1315,21 @@ class _ReadingState extends State<_Reading> {
     Widget button(IconData icon, String label, VoidCallback f) => IconButton(
       tooltip: label,
       visualDensity: VisualDensity.compact,
-      icon: Icon(icon, size: 21, color: pine),
+      icon: Icon(icon, size: 21, color: context.colors.primary),
       onPressed: f,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (v.number == 1) surahBand(v.chapter, false),
+        if (v.number == 1) surahBand(context, v.chapter, false),
         if (quarterStarts.contains(id) && id != 1)
-          divisionMark(quarterStarts.indexOf(id)),
+          divisionMark(context, quarterStarts.indexOf(id)),
         AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           decoration: BoxDecoration(
-            color: active ? const Color(0xffdff0e8) : Colors.transparent,
+            color: active
+                ? context.colors.primaryContainer
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(18),
           ),
           padding: const EdgeInsets.fromLTRB(13, 9, 13, 15),
@@ -1322,13 +1344,17 @@ class _ReadingState extends State<_Reading> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: active ? pine : const Color(0xffe5eee8),
+                      color: active
+                          ? context.colors.primary
+                          : context.colors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: Text(
                       reference(id),
                       style: TextStyle(
-                        color: active ? Colors.white : pine,
+                        color: active
+                            ? context.colors.onPrimary
+                            : context.colors.primary,
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),
@@ -1364,7 +1390,7 @@ class _ReadingState extends State<_Reading> {
                 GestureDetector(
                   onTap: () => options(v),
                   onLongPress: () => study(v, words: true),
-                  child: verseArt(v, font, size, false),
+                  child: verseArt(context, v, font, size, false),
                 ),
                 for (final l in [0, 1])
                   if (translation == l || translation == 3)
@@ -1437,7 +1463,7 @@ class _ReadingState extends State<_Reading> {
             ],
           ),
         ),
-        const Divider(color: Color(0xffe3e8df), height: 14),
+        Divider(color: context.colors.outlineVariant, height: 14),
       ],
     );
   }
@@ -1446,7 +1472,7 @@ class _ReadingState extends State<_Reading> {
     final id = v.id;
     sheet((c) {
       Widget action(IconData icon, String label, VoidCallback f) => ListTile(
-        leading: Icon(icon, color: pine),
+        leading: Icon(icon, color: c.colors.primary),
         title: Text(label),
         onTap: () {
           Navigator.pop(c);
@@ -1715,9 +1741,9 @@ class _ReadingState extends State<_Reading> {
   Widget build(BuildContext context) => Directionality(
     textDirection: lib.direction,
     child: Scaffold(
-      backgroundColor: const Color(0xfffffdf7),
+      backgroundColor: context.colors.readingSurface,
       appBar: AppBar(
-        backgroundColor: const Color(0xfffffdf7),
+        backgroundColor: context.colors.readingSurface,
         titleSpacing: 0,
         title: InkWell(
           onTap: sessionOpen ? null : jump,
@@ -1732,7 +1758,10 @@ class _ReadingState extends State<_Reading> {
               ),
               Text(
                 '${lib.page} $page  ·  ${lib.juz} ${juzOf(current)}  ▾',
-                style: const TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.colors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1743,8 +1772,11 @@ class _ReadingState extends State<_Reading> {
             tooltip: inPractice ? strings.quranStopListening : micTitle,
             isSelected: inPractice,
             onPressed: () => inPractice ? endListening() : listenAlong(),
-            icon: const Icon(Icons.mic_none_rounded, color: pine),
-            selectedIcon: const Icon(Icons.stop_circle_rounded, color: pine),
+            icon: Icon(Icons.mic_none_rounded, color: context.colors.primary),
+            selectedIcon: Icon(
+              Icons.stop_circle_rounded,
+              color: context.colors.primary,
+            ),
           ),
           IconButton(
             tooltip: autoLabel,
@@ -1753,7 +1785,7 @@ class _ReadingState extends State<_Reading> {
               scrolling
                   ? Icons.pause_circle_filled
                   : Icons.vertical_align_bottom_rounded,
-              color: pine,
+              color: context.colors.primary,
             ),
           ),
           IconButton(
@@ -2100,22 +2132,37 @@ class _RecitationPageState extends State<RecitationPage> {
           );
           final tint = widget.continuous
               ? Colors.transparent
-              : const Color(0xffe0f1e9);
+              : context.colors.primaryContainer;
           parts.addAll([
             ...readingSpans(widget.font, line.substring(0, start)),
-            run(start, match.start, widget.continuous ? ink : pine, tint),
+            run(
+              start,
+              match.start,
+              widget.continuous
+                  ? context.colors.onSurface
+                  : context.colors.primary,
+              tint,
+            ),
             run(
               match.start,
               match.end,
-              widget.retry ? pine : Colors.white,
-              widget.retry ? gold : pine,
+              widget.retry ? pine : context.colors.onPrimary,
+              widget.retry ? gold : context.colors.primary,
             ),
-            run(match.end, end, widget.continuous ? ink : pine, tint),
+            run(
+              match.end,
+              end,
+              widget.continuous
+                  ? context.colors.onSurface
+                  : context.colors.primary,
+              tint,
+            ),
             ...readingSpans(widget.font, line.substring(end)),
           ]);
         }
         parts.addAll(
           _ayahSpans(
+            context,
             v,
             (active || graded) ? '' : line,
             widget.font,
@@ -2137,8 +2184,8 @@ class _RecitationPageState extends State<RecitationPage> {
               children: [
                 Text(
                   reference(v.id),
-                  style: const TextStyle(
-                    color: pine,
+                  style: TextStyle(
+                    color: context.colors.primary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -2156,10 +2203,10 @@ class _RecitationPageState extends State<RecitationPage> {
                     Text(
                       v.text(lang).split('\n\n').first,
                       textDirection: TextDirection.ltr,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         height: 1.62,
-                        color: muted,
+                        color: context.colors.onSurfaceVariant,
                       ),
                     ),
                 const Divider(height: 28),
@@ -2180,7 +2227,7 @@ class _RecitationPageState extends State<RecitationPage> {
         );
       }
       return ColoredBox(
-        color: const Color(0xfffffdf7),
+        color: context.colors.readingSurface,
         child: SingleChildScrollView(
           key: const ValueKey('live-page'),
           controller: scroll,

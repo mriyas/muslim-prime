@@ -2,16 +2,17 @@ part of 'daily.dart';
 
 extension _Fiqh on _AcademyState {
   String get fiqhTitle => strings.fiqhFiqhFasting;
-  Widget studyLink(IconData icon, String title, VoidCallback open) =>
-      home.panel(
-        ListTile(
-          leading: Icon(icon, color: pine),
-          title: Text(title, style: titleStyle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: open,
-        ),
-        color: const Color(0xffd2efe5),
-      );
+  Widget studyLink(IconData icon, String title, VoidCallback open) => Builder(
+    builder: (context) => home.panel(
+      ListTile(
+        leading: Icon(icon, color: context.colors.primary),
+        title: Text(title, style: titleStyle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: open,
+      ),
+      color: context.colors.primaryContainer,
+    ),
+  );
 
   void openFiqh(_School selected) {
     var school = selected == _School.general ? _School.shafii : selected;
@@ -73,8 +74,8 @@ extension _Fiqh on _AcademyState {
                             children: [
                               Text(
                                 label,
-                                style: const TextStyle(
-                                  color: pine,
+                                style: TextStyle(
+                                  color: context.colors.primary,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 17,
                                 ),
@@ -89,7 +90,9 @@ extension _Fiqh on _AcademyState {
                         child: Text(
                           '${fiqhReference(school)} · ${sources[i]}',
                           textDirection: TextDirection.ltr,
-                          style: const TextStyle(color: muted),
+                          style: TextStyle(
+                            color: context.colors.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],

@@ -61,13 +61,16 @@ extension _SeasonLink on _DailyState {
                 Text(
                   label,
                   style: titleStyle.copyWith(
-                    color: active ? Colors.white : ink,
+                    color: active ? Colors.white : context.colors.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   detail,
-                  style: TextStyle(color: active ? gold : muted, fontSize: 13),
+                  style: TextStyle(
+                    color: active ? gold : context.colors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -75,7 +78,7 @@ extension _SeasonLink on _DailyState {
           Icon(
             Icons.arrow_forward_ios_rounded,
             size: 16,
-            color: active ? gold : pine,
+            color: active ? gold : context.colors.primary,
           ),
         ],
       ),
@@ -148,11 +151,11 @@ class _SeasonState extends State<_Season> {
   Widget card(List<Widget> items) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: Material(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: Color(0xffe4ebe5)),
+        side: BorderSide(color: context.colors.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.all(17),
@@ -229,9 +232,15 @@ class _SeasonState extends State<_Season> {
           ),
         ),
       );
-  Widget hint(String text) => Text(
-    text,
-    style: const TextStyle(fontSize: 13, height: 1.45, color: muted),
+  Widget hint(String text) => Builder(
+    builder: (context) => Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        height: 1.45,
+        color: context.colors.onSurfaceVariant,
+      ),
+    ),
   );
   Future<DateTime?> pick(DateTime initial) => showDatePicker(
     context: context,
@@ -358,9 +367,9 @@ class _SeasonState extends State<_Season> {
                           color: i == 0
                               ? pine
                               : active
-                              ? const Color(0xfffff3da)
+                              ? context.colors.goldSurface
                               : i.isOdd
-                              ? Colors.white
+                              ? context.colors.surfaceContainer
                               : null,
                           borderRadius: BorderRadius.circular(15),
                         ),
@@ -374,7 +383,9 @@ class _SeasonState extends State<_Season> {
                                   Text(
                                     date(d),
                                     style: TextStyle(
-                                      color: i == 0 ? Colors.white : ink,
+                                      color: i == 0
+                                          ? Colors.white
+                                          : context.colors.onSurface,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -386,7 +397,9 @@ class _SeasonState extends State<_Season> {
                                       months: strings.hijriMonths,
                                     ),
                                     style: TextStyle(
-                                      color: i == 0 ? gold : muted,
+                                      color: i == 0
+                                          ? gold
+                                          : context.colors.onSurfaceVariant,
                                       fontSize: 12,
                                     ),
                                   ),
@@ -398,15 +411,20 @@ class _SeasonState extends State<_Season> {
                                 child: time == null
                                     ? const Center(child: Text('—'))
                                     : _prayerTime(
+                                        context,
                                         time,
                                         style: TextStyle(
-                                          color: i == 0 ? Colors.white : ink,
+                                          color: i == 0
+                                              ? Colors.white
+                                              : context.colors.onSurface,
                                           fontWeight: FontWeight.bold,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
                                         ),
-                                        periodColor: i == 0 ? gold : pine,
+                                        periodColor: i == 0
+                                            ? gold
+                                            : context.colors.primary,
                                       ),
                               ),
                           ],
@@ -449,7 +467,10 @@ class _SeasonState extends State<_Season> {
               ),
               title: Text(
                 strings.ramadanFastingTimetable,
-                style: const TextStyle(color: ink, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: context.colors.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               subtitle: Text(strings.ramadanSuhoorEndsAtFajrIftarAtMaghrib),
               trailing: const Icon(Icons.chevron_right),
@@ -472,7 +493,7 @@ class _SeasonState extends State<_Season> {
                 label: Text(name),
                 selected: mode == i,
                 showCheckmark: false,
-                backgroundColor: paper,
+                backgroundColor: context.colors.surface,
                 onSelected: (_) {
                   p.setInt('ramadan.mode', i);
                   setState(() => mode = i);
@@ -511,7 +532,7 @@ class _SeasonState extends State<_Season> {
               ChoiceChip(
                 label: Text(name),
                 selected: status == i,
-                backgroundColor: paper,
+                backgroundColor: context.colors.surface,
                 onSelected: (v) {
                   if (v) {
                     p.setInt(fastKey(day), i);
@@ -526,7 +547,10 @@ class _SeasonState extends State<_Season> {
         const Divider(height: 24),
         Text(
           '${strings.ramadanFastsThisHijriMonth}  ·  $count',
-          style: const TextStyle(fontWeight: FontWeight.bold, color: ink),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: context.colors.onSurface,
+          ),
         ),
         hint('${states[2]}  $due   ·   ${states[1]}  $made'),
         hint(
@@ -593,7 +617,10 @@ class _SeasonState extends State<_Season> {
     child: DropdownButton<String>(
       value: currency,
       isDense: true,
-      style: const TextStyle(fontWeight: FontWeight.bold, color: pine),
+      style: TextStyle(
+        fontWeight: FontWeight.bold,
+        color: context.colors.primary,
+      ),
       items: [
         for (final unit in [
           'AED',
@@ -881,7 +908,7 @@ class _SeasonState extends State<_Season> {
         extra: FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: gold,
-            foregroundColor: ink,
+            foregroundColor: pine,
           ),
           onPressed: () => giftEditor(),
           icon: const Icon(Icons.add),
@@ -910,9 +937,9 @@ class _SeasonState extends State<_Season> {
                     Expanded(child: Text(name)),
                     Text(
                       money(total(rows.where((g) => g.kind == i))),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: pine,
+                        color: context.colors.primary,
                       ),
                     ),
                   ],
@@ -957,7 +984,7 @@ class _SeasonState extends State<_Season> {
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
         child: Material(
-          color: const Color(0xffe4eee8),
+          color: context.colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(28),
           child: Padding(
             padding: const EdgeInsets.all(4),
@@ -975,7 +1002,9 @@ class _SeasonState extends State<_Season> {
                           duration: const Duration(milliseconds: 200),
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           decoration: BoxDecoration(
-                            color: tab == i ? pine : Colors.transparent,
+                            color: tab == i
+                                ? context.colors.primary
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(25),
                           ),
                           child: Text(
@@ -983,7 +1012,9 @@ class _SeasonState extends State<_Season> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: tab == i ? Colors.white : ink,
+                              color: tab == i
+                                  ? context.colors.onPrimary
+                                  : context.colors.onSurface,
                             ),
                           ),
                         ),

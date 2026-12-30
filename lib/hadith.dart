@@ -2,10 +2,10 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'arabic_font.dart';
-import 'daily.dart' show gap, gold, muted, titleStyle;
+import 'daily.dart' show gap, titleStyle;
 import 'hadith_catalog.dart';
-import 'main.dart' show ink, pine;
 import 'ornament.dart';
 
 part 'hadith_report.dart';
@@ -129,7 +129,6 @@ class _HadithBrowserState extends State<HadithBrowser> {
   }) => Card(
     margin: const EdgeInsets.only(bottom: 8),
     elevation: 0,
-    color: Colors.white,
     clipBehavior: Clip.antiAlias,
     child: ListTile(
       leading: leading,
@@ -138,7 +137,10 @@ class _HadithBrowserState extends State<HadithBrowser> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('$count', style: const TextStyle(color: muted)),
+          Text(
+            '$count',
+            style: TextStyle(color: context.colors.onSurfaceVariant),
+          ),
           const Icon(Icons.chevron_right),
         ],
       ),
@@ -219,7 +221,10 @@ class _HadithBrowserState extends State<HadithBrowser> {
         const SizedBox(width: 10),
         Text(
           '$count',
-          style: const TextStyle(color: muted, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            color: context.colors.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     ),
@@ -245,7 +250,7 @@ class _HadithBrowserState extends State<HadithBrowser> {
       283: Icons.do_not_disturb_alt_outlined,
     };
     Widget tile(HadithTopic t) => Material(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -259,7 +264,7 @@ class _HadithBrowserState extends State<HadithBrowser> {
                 children: [
                   Icon(
                     icons[t.id] ?? Icons.book_outlined,
-                    color: pine,
+                    color: context.colors.primary,
                     size: 22,
                   ),
                   const SizedBox(width: 8),
@@ -267,8 +272,8 @@ class _HadithBrowserState extends State<HadithBrowser> {
                     child: Text(
                       '${t.ids.length}',
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: muted,
+                      style: TextStyle(
+                        color: context.colors.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -278,8 +283,8 @@ class _HadithBrowserState extends State<HadithBrowser> {
               const SizedBox(height: 9),
               Text(
                 t.title,
-                style: const TextStyle(
-                  color: ink,
+                style: TextStyle(
+                  color: context.colors.onSurface,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -339,7 +344,10 @@ class _HadithBrowserState extends State<HadithBrowser> {
             strings.hadithAll,
             HadithBrowser(catalog: catalog, allReports: true),
           ),
-          leading: const Icon(Icons.library_books_outlined, color: pine),
+          leading: Icon(
+            Icons.library_books_outlined,
+            color: context.colors.primary,
+          ),
         ),
         heading(strings.hadithPopular, catalog.popular.length),
         popularTopics(),
@@ -400,7 +408,7 @@ class _HadithBrowserState extends State<HadithBrowser> {
             onChanged: filter,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              fillColor: Colors.white,
+              fillColor: context.colors.surfaceContainer,
               hintText: directory ? strings.hadithSearch : strings.search,
               hintMaxLines: 2,
               prefixIcon: const Icon(Icons.search),

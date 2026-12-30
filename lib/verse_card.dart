@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'corpus.dart';
-import 'daily.dart' show muted;
-import 'main.dart' show ink, pine;
 import 'quran_data.dart';
 import 'recitation.dart';
 
@@ -45,11 +44,10 @@ class _CardState extends State<VerseCard> {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       elevation: 0,
-      color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
         side: widget.active
-            ? const BorderSide(color: pine, width: 1.5)
+            ? BorderSide(color: context.colors.primary, width: 1.5)
             : BorderSide.none,
       ),
       child: Padding(
@@ -62,8 +60,8 @@ class _CardState extends State<VerseCard> {
                 Expanded(
                   child: Text(
                     '$title · ${reference(id)}',
-                    style: const TextStyle(
-                      color: pine,
+                    style: TextStyle(
+                      color: context.colors.primary,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
@@ -98,10 +96,10 @@ class _CardState extends State<VerseCard> {
                     ArabicPassage(
                       passage.text(2),
                       highlights: widget.link.words,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 25,
                         height: 2,
-                        color: ink,
+                        color: context.colors.onSurface,
                       ),
                     ),
                     if (lang != 2 && translation.isNotEmpty) ...[
@@ -109,10 +107,10 @@ class _CardState extends State<VerseCard> {
                       SelectableText(
                         translation,
                         textDirection: direction,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           height: 1.6,
-                          color: ink,
+                          color: context.colors.onSurface,
                         ),
                       ),
                     ],
@@ -122,16 +120,18 @@ class _CardState extends State<VerseCard> {
                       const Divider(height: 24),
                       Text(
                         strings.mainExplanation,
-                        style: const TextStyle(color: muted),
+                        style: TextStyle(
+                          color: context.colors.onSurfaceVariant,
+                        ),
                       ),
                       SelectableText(
                         note,
                         textDirection: TextDirection.rtl,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'NotoNaskh',
                           fontSize: 19,
                           height: 1.8,
-                          color: ink,
+                          color: context.colors.onSurface,
                         ),
                       ),
                     ] else if (note.isNotEmpty)

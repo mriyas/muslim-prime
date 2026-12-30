@@ -88,7 +88,7 @@ class _Working extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 15),
     child: Column(
       children: [
-        Text(text, style: const TextStyle(color: pine)),
+        Text(text, style: TextStyle(color: context.colors.primary)),
         const SizedBox(height: 10),
         const LinearProgressIndicator(minHeight: 2),
       ],
@@ -186,6 +186,7 @@ class _PassageDeskState extends State<_PassageDesk> {
                   children: [
                     if (available)
                       host.composer(
+                        context,
                         field,
                         () => ask(field.text),
                         onHeard: (q) => ask(q, spoken: true),
@@ -253,7 +254,7 @@ class _PassageDeskState extends State<_PassageDesk> {
     children: [
       _Question(entry.$1),
       if (entry.$2 != null)
-        host.answer(entry.$2!, source, pinned: true)
+        host.answer(context, entry.$2!, source, pinned: true)
       else
         host.paragraph(host.noEvidence),
       const SizedBox(height: 12),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'assistant.dart';
 import 'corpus.dart';
@@ -26,10 +27,6 @@ part 'studio.dart';
 
 void main() => runApp(const Prime(showSplash: true));
 
-const pine = Color(0xff104e43),
-    paper = Color(0xfff6f6f0),
-    ink = Color(0xff173c33);
-
 class Prime extends StatefulWidget {
   final bool download;
   final bool showSplash;
@@ -49,62 +46,20 @@ class _PrimeState extends State<Prime> {
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     debugShowCheckedModeBanner: false,
-    builder: (_, child) => ArabicFontScope(
-      child: widget.showSplash ? LaunchSplash(child: child!) : child!,
+    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemBars(Theme.of(context).brightness),
+      child: ArabicFontScope(
+        child: widget.showSplash ? LaunchSplash(child: child!) : child!,
+      ),
     ),
     title: 'Muslim Prime',
-    theme: _buildTheme(),
+    theme: primeTheme(Brightness.light),
+    darkTheme: primeTheme(Brightness.dark),
+    themeMode: ThemeMode.system,
     home: Home(
       download: widget.download,
       language: language,
       onLanguage: (value) => setState(() => language = value),
-    ),
-  );
-
-  ThemeData _buildTheme() => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: pine, primary: pine),
-    scaffoldBackgroundColor: paper,
-    dividerTheme: const DividerThemeData(
-      color: Color(0xffe4ebe6),
-      thickness: 1,
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: paper,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      side: BorderSide.none,
-      backgroundColor: Colors.white,
-      selectedColor: const Color(0xffcceadd),
-      labelStyle: const TextStyle(color: ink, fontWeight: FontWeight.w600),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: const Color(0xfff1f5f1),
-      border: OutlineInputBorder(
-        borderSide: BorderSide.none,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderSide: const BorderSide(color: pine, width: 1.3),
-        borderRadius: BorderRadius.circular(16),
-      ),
-    ),
-    listTileTheme: const ListTileThemeData(iconColor: pine, textColor: ink),
-
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: Colors.white,
-      indicatorColor: Color(0xffd6eee5),
-      elevation: 0,
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: paper,
-      foregroundColor: ink,
-      scrolledUnderElevation: 0,
     ),
   );
 }
@@ -615,7 +570,6 @@ class _HomeState extends State<Home> {
     style: const TextStyle(
       fontSize: 19,
       fontWeight: FontWeight.w700,
-      color: ink,
       height: 1.5,
     ),
   );
@@ -623,15 +577,19 @@ class _HomeState extends State<Home> {
     padding: const EdgeInsets.only(top: 10),
     child: SelectableText(
       text,
-      style: const TextStyle(fontSize: 17, height: 1.65, color: ink),
+      style: const TextStyle(fontSize: 17, height: 1.65),
     ),
   );
   String get noEvidence => strings.mainICouldnTVerifyAnAnswerFrom;
-  Widget answer(Grounded reply, Passage passage, {bool pinned = false}) => Card(
+  Widget answer(
+    BuildContext context,
+    Grounded reply,
+    Passage passage, {
+    bool pinned = false,
+  }) => Card(
     margin: EdgeInsets.zero,
     elevation: 0,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-    color: Colors.white,
     child: Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -663,7 +621,7 @@ class _HomeState extends State<Home> {
             width: double.infinity,
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: const Color(0xffedf6f1),
+              color: context.colors.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -673,8 +631,8 @@ class _HomeState extends State<Home> {
                   pinned
                       ? strings.sourceLabel(passage)
                       : '[${reply.index + 1}] ${strings.sourceLabel(passage)}',
-                  style: const TextStyle(
-                    color: pine,
+                  style: TextStyle(
+                    color: context.colors.primary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -683,10 +641,10 @@ class _HomeState extends State<Home> {
                     padding: const EdgeInsets.only(top: 10),
                     child: ArabicPassage(
                       reply.quote,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 22,
                         height: 2,
-                        color: ink,
+                        color: context.colors.onSurface,
                       ),
                     ),
                   )
@@ -778,15 +736,16 @@ class _HomeState extends State<Home> {
   });
 
   Widget composer(
+    BuildContext context,
     TextEditingController field,
     VoidCallback submit, {
     Future<void> Function(String)? onHeard,
   }) => Container(
     margin: const EdgeInsets.fromLTRB(14, 6, 14, 10),
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xffc6dcd2)),
+      border: Border.all(color: context.colors.outlineVariant),
       boxShadow: const [
         BoxShadow(
           color: Color(0x12104e43),
@@ -808,7 +767,7 @@ class _HomeState extends State<Home> {
           onSubmitted: (_) => submit(),
           decoration: InputDecoration(
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.colors.surfaceContainer,
             hintMaxLines: 1,
             hintText: onHeard != null
                 ? strings.mainAskAboutThisText
@@ -824,7 +783,7 @@ class _HomeState extends State<Home> {
                         : null,
                     icon: Icon(
                       recording ? Icons.stop_circle : Icons.mic,
-                      color: recording ? Colors.red : null,
+                      color: recording ? context.colors.error : null,
                     ),
                   )
                 : null,
@@ -839,7 +798,7 @@ class _HomeState extends State<Home> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : const Icon(Icons.search, color: pine),
+                  : Icon(Icons.search, color: context.colors.primary),
             ),
           ),
         ),
@@ -860,15 +819,19 @@ class _HomeState extends State<Home> {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(
                     children: [
-                      const Icon(Icons.auto_awesome, color: pine, size: 20),
+                      Icon(
+                        Icons.auto_awesome,
+                        color: context.colors.primary,
+                        size: 20,
+                      ),
                       const SizedBox(width: 9),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Prime AI',
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 21,
-                            color: ink,
+                            color: context.colors.onSurface,
                             letterSpacing: -.6,
                           ),
                         ),
@@ -897,7 +860,7 @@ class _HomeState extends State<Home> {
                     ],
                   ),
                 ),
-                composer(input, search),
+                composer(context, input, search),
                 Expanded(
                   child: ListView(
                     controller: scroll,
@@ -950,7 +913,7 @@ class _HomeState extends State<Home> {
                             ],
                           )
                         else if (response != null)
-                          answer(response!, hits[response!.index])
+                          answer(context, response!, hits[response!.index])
                         else if (countUnavailable)
                           paragraph(countHelp)
                         else if (abstained)
@@ -1040,7 +1003,7 @@ class _HomeState extends State<Home> {
                         const SizedBox(height: 8),
                         for (final r in rows) ...[
                           ListTile(
-                            tileColor: Colors.white,
+                            tileColor: context.colors.surfaceContainer,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -1048,7 +1011,7 @@ class _HomeState extends State<Home> {
                               r.$1
                                   ? Icons.menu_book_rounded
                                   : Icons.library_books_outlined,
-                              color: pine,
+                              color: context.colors.primary,
                               size: 21,
                             ),
                             enabled: !busy,
@@ -1058,16 +1021,16 @@ class _HomeState extends State<Home> {
                             },
                             title: Text(
                               strings.contentLabel(r.$2[lang]),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: ink,
+                                color: context.colors.onSurface,
                                 height: 1.5,
                               ),
                             ),
 
-                            trailing: const Icon(
+                            trailing: Icon(
                               Icons.north_east_rounded,
-                              color: pine,
+                              color: context.colors.primary,
                             ),
                           ),
                           const SizedBox(height: 7),

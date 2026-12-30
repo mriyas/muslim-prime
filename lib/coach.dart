@@ -10,13 +10,13 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'corpus.dart';
-import 'daily.dart' show gold, gap, titleStyle, muted;
+import 'daily.dart' show gap, titleStyle;
 import 'fbank.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'localized_content.dart';
-import 'main.dart' show pine;
 import 'ornament.dart';
 import 'phone_model.dart';
 import 'practice.dart';
@@ -713,12 +713,11 @@ class _CoachState extends State<Coach> {
   Widget feedback(int i, WordGrade g) {
     final score = g.score;
     final color = score == null
-        ? muted
+        ? context.colors.onSurfaceVariant
         : score == 100
-        ? pine
-        : const Color(0xff99471f);
+        ? context.colors.primary
+        : context.colors.error;
     return Card(
-      color: Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 9),
       child: Padding(
@@ -779,10 +778,10 @@ class _CoachState extends State<Coach> {
                       ),
                       decoration: BoxDecoration(
                         color: rule.$2 == null
-                            ? const Color(0xffeeeeee)
+                            ? context.colors.surfaceContainerHigh
                             : rule.$2!
-                            ? const Color(0xffdaf3e8)
-                            : const Color(0xffffebcd),
+                            ? context.colors.primaryContainer
+                            : context.colors.goldSurface,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
@@ -957,7 +956,7 @@ class _CoachState extends State<Coach> {
           ),
         ],
         if (error != null)
-          Text(error!, style: const TextStyle(color: Color(0xff99471f))),
+          Text(error!, style: TextStyle(color: context.colors.error)),
         if (!ready && !busy)
           FilledButton(
             onPressed: () => prepare(download: missing),
@@ -1187,8 +1186,8 @@ class _CoachState extends State<Coach> {
                                     : strings
                                           .coachReciteTheShadedWordsThenPause,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: pine,
+                                style: TextStyle(
+                                  color: context.colors.primary,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1321,7 +1320,7 @@ class VoiceMeterState extends State<VoiceMeter> {
         : quiet >= 13
         ? strings.coachMicOnWaitingForSpeech
         : strings.coachMicOnHearingYou;
-    const color = pine;
+    final color = context.colors.primary;
     return Row(
       children: [
         SizedBox(

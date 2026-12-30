@@ -122,7 +122,6 @@ class _StickerLibraryState extends State<StickerLibrary> {
         itemBuilder: (context, index) {
           final pack = visible[index];
           return Card(
-            color: Colors.white,
             elevation: 0,
             margin: const EdgeInsets.only(bottom: 14),
             clipBehavior: Clip.antiAlias,

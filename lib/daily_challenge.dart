@@ -20,10 +20,13 @@ extension _ChallengeEntry on _DailyState {
           ),
         ),
         title: Text(strings.dailyChallenge, style: titleStyle),
-        subtitle: Text(subtitle, style: const TextStyle(color: muted)),
-        trailing: const Icon(Icons.chevron_right, color: pine),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(color: context.colors.onSurfaceVariant),
+        ),
+        trailing: Icon(Icons.chevron_right, color: context.colors.primary),
       ),
-      color: const Color(0xfffff4de),
+      color: context.colors.goldSurface,
       tap: () async {
         final store = prefs ?? await SharedPreferences.getInstance();
         if (mounted) {
@@ -146,7 +149,7 @@ class _DailyChallengeState extends State<_DailyChallenge> {
   Widget sample(String text) => Container(
     alignment: Alignment.center,
     decoration: BoxDecoration(
-      color: const Color(0xfffff4de),
+      color: context.colors.goldSurface,
       borderRadius: BorderRadius.circular(18),
     ),
     padding: const EdgeInsets.all(12),
@@ -154,7 +157,11 @@ class _DailyChallengeState extends State<_DailyChallenge> {
     child: ArabicPassage(
       text,
       selectable: false,
-      style: const TextStyle(color: ink, fontSize: 28, height: 1.8),
+      style: TextStyle(
+        color: context.colors.onSurface,
+        fontSize: 28,
+        height: 1.8,
+      ),
     ),
   );
 
@@ -162,7 +169,10 @@ class _DailyChallengeState extends State<_DailyChallenge> {
     final label = Text(
       q.citation,
       textDirection: TextDirection.ltr,
-      style: const TextStyle(fontWeight: FontWeight.w600, color: pine),
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: context.colors.primary,
+      ),
     );
     if (home.widget.corpus == null) {
       return Padding(padding: const EdgeInsets.only(top: 8), child: label);
@@ -184,13 +194,17 @@ class _DailyChallengeState extends State<_DailyChallenge> {
       ? ArabicPassage(
           q.choices[value],
           selectable: false,
-          style: const TextStyle(fontSize: 22, height: 1.65, color: ink),
+          style: TextStyle(
+            fontSize: 22,
+            height: 1.65,
+            color: context.colors.onSurface,
+          ),
         )
       : Text(
           q.choices[value],
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
-            color: ink,
+            color: context.colors.onSurface,
             fontWeight: FontWeight.w600,
             height: 1.45,
           ),
@@ -211,18 +225,22 @@ class _DailyChallengeState extends State<_DailyChallenge> {
             child: Row(
               children: [
                 if (right)
-                  const Icon(Icons.check_circle_rounded, color: pine, size: 32)
+                  Icon(
+                    Icons.check_circle_rounded,
+                    color: context.colors.primary,
+                    size: 32,
+                  )
                 else if (wrong)
-                  const Icon(
+                  Icon(
                     Icons.cancel_rounded,
-                    color: Color(0xffa64129),
+                    color: context.colors.error,
                     size: 32,
                   )
                 else
                   CircleAvatar(
                     radius: 16,
-                    foregroundColor: pine,
-                    backgroundColor: const Color(0xffedf5ef),
+                    foregroundColor: context.colors.primary,
+                    backgroundColor: context.colors.surfaceContainerHigh,
                     child: Text(
                       'ABCD'[position],
                       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -234,10 +252,10 @@ class _DailyChallengeState extends State<_DailyChallenge> {
             ),
           ),
           color: right
-              ? const Color(0xffd2efde)
+              ? context.colors.primaryContainer
               : wrong
-              ? const Color(0xffffe4da)
-              : Colors.white,
+              ? context.colors.errorContainer
+              : context.colors.surfaceContainer,
           tap: chosen == null ? () => answer(value) : null,
         ),
       ),
@@ -284,7 +302,7 @@ class _DailyChallengeState extends State<_DailyChallenge> {
         const SizedBox(height: 10),
         Text(
           strings.challengePracticeNote,
-          style: const TextStyle(color: muted),
+          style: TextStyle(color: context.colors.onSurfaceVariant),
         ),
       ],
       gap,
@@ -324,7 +342,10 @@ class _DailyChallengeState extends State<_DailyChallenge> {
             children: [
               Text(
                 chosen == 0 ? strings.learningCorrect : strings.challengeAnswer,
-                style: titleStyle.copyWith(fontSize: 17, color: pine),
+                style: titleStyle.copyWith(
+                  fontSize: 17,
+                  color: context.colors.primary,
+                ),
               ),
               if (chosen != 0) choiceText(q, 0),
               source(q),
@@ -394,7 +415,9 @@ class _DailyChallengeState extends State<_DailyChallenge> {
                       value == 0
                           ? Icons.check_circle_rounded
                           : Icons.cancel_outlined,
-                      color: value == 0 ? pine : const Color(0xffa64129),
+                      color: value == 0
+                          ? context.colors.primary
+                          : context.colors.error,
                       size: 21,
                     ),
                     const SizedBox(width: 10),
@@ -450,7 +473,7 @@ class _DailyChallengeState extends State<_DailyChallenge> {
           ? strings.challengePracticeNote
           : strings.challengeCountdown(countdown),
       textAlign: TextAlign.center,
-      style: const TextStyle(color: muted, fontSize: 16),
+      style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 16),
     ),
     gap,
     FilledButton.icon(
@@ -589,7 +612,7 @@ class _VoiceQuestionState extends State<_VoiceQuestion> {
         if (failed)
           Text(
             strings.learningAudioUnavailableDownloadThisSurahInQuran,
-            style: const TextStyle(color: muted),
+            style: TextStyle(color: context.colors.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
         TextButton(

@@ -37,7 +37,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
               borderRadius: BorderRadius.circular(18),
             ),
             selected: active,
-            selectedTileColor: const Color(0xffd9ede3),
+            selectedTileColor: ctx.colors.secondaryContainer,
             leading: Icon(active ? Icons.check_circle : icon),
             title: Text(
               name(id),
@@ -61,7 +61,10 @@ extension _TasbeehOptions on _TasbeehScreenState {
           padding: const EdgeInsets.fromLTRB(10, 18, 10, 8),
           child: Text(
             text,
-            style: const TextStyle(color: muted, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: ctx.colors.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         );
         return FractionallySizedBox(
@@ -258,7 +261,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
     final goal = c.dailyGoal;
     final met = goal > 0 && value >= goal;
     return Material(
-      color: Colors.white,
+      color: context.colors.surfaceContainer,
       borderRadius: BorderRadius.circular(23),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -270,7 +273,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
               Seal(
                 child: Icon(
                   met ? Icons.check_rounded : Icons.track_changes_rounded,
-                  color: pine,
+                  color: context.colors.primary,
                 ),
               ),
               const SizedBox(width: 14),
@@ -285,9 +288,9 @@ extension _TasbeehOptions on _TasbeehScreenState {
                       children: [
                         Text(
                           met ? s.tasReached : s.tasDaily,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: ink,
+                            color: context.colors.onSurface,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -296,9 +299,9 @@ extension _TasbeehOptions on _TasbeehScreenState {
                           child: Text(
                             goal == 0 ? '$value' : '$value / $goal',
                             textDirection: TextDirection.ltr,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
-                              color: pine,
+                              color: context.colors.primary,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -309,8 +312,8 @@ extension _TasbeehOptions on _TasbeehScreenState {
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
                         value: math.min(1, value / goal),
-                        color: pine,
-                        backgroundColor: const Color(0xffe2ece5),
+                        color: context.colors.primary,
+                        backgroundColor: context.colors.surfaceContainerHighest,
                         minHeight: 6,
                         borderRadius: BorderRadius.circular(8),
                         stopIndicatorRadius: 0,
@@ -322,13 +325,19 @@ extension _TasbeehOptions on _TasbeehScreenState {
                       '${s.today} · ${c.dayCount(c.today)}   /   ${c.dailyPhrase == null ? '${s.tasTotal} · ${c.lifetime}' : name(c.dailyPhrase!)}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13, color: muted),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.chevron_right_rounded, color: muted),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: context.colors.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -380,8 +389,8 @@ extension _TasbeehOptions on _TasbeehScreenState {
                         Expanded(child: Text(name(id))),
                         Text(
                           '${c.dayCount(today, id)}',
-                          style: const TextStyle(
-                            color: pine,
+                          style: TextStyle(
+                            color: ctx.colors.primary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -405,7 +414,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
                             FittedBox(
                               child: Text(
                                 '$value',
-                                style: const TextStyle(color: ink),
+                                style: TextStyle(color: ctx.colors.onSurface),
                               ),
                             ),
                             Container(
@@ -414,9 +423,9 @@ extension _TasbeehOptions on _TasbeehScreenState {
                               margin: const EdgeInsets.symmetric(vertical: 6),
                               decoration: BoxDecoration(
                                 color: value == 0
-                                    ? const Color(0xffcedfd6)
+                                    ? ctx.colors.surfaceContainerHighest
                                     : i == 6
-                                    ? pine
+                                    ? ctx.colors.primary
                                     : const Color(0xff69ae93),
                                 borderRadius: BorderRadius.circular(9),
                               ),
@@ -437,7 +446,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
               gap,
               Text(
                 '${s.tasMonth} · $total      ${s.tasActive} · $active / 30',
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: ctx.colors.onSurfaceVariant),
               ),
               const Divider(),
               gap,
@@ -445,7 +454,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
               const SizedBox(height: 6),
               Text(
                 '${s.tasTotal} · ${c.lifetime}      ${s.tasSequences} · ${c.completed}',
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: ctx.colors.onSurfaceVariant),
               ),
               gap,
               Wrap(
@@ -462,14 +471,14 @@ extension _TasbeehOptions on _TasbeehScreenState {
                                 ? Icons.workspace_premium
                                 : Icons.lock_outline_rounded,
                             color: c.lifetime >= n
-                                ? const Color(0xff996923)
-                                : muted,
+                                ? ctx.colors.brass
+                                : ctx.colors.onSurfaceVariant,
                           ),
                         ),
                         Text(
                           '$n',
-                          style: const TextStyle(
-                            color: ink,
+                          style: TextStyle(
+                            color: ctx.colors.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -480,7 +489,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
               gap,
               Text(
                 saveFailed ? s.tasError : s.tasSaved,
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: ctx.colors.onSurfaceVariant),
                 textAlign: TextAlign.center,
               ),
             ],

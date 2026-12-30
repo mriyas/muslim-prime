@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_theme.dart';
 import 'corpus.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'quran_data.dart';
@@ -182,10 +183,10 @@ class _AyahPickerState extends State<AyahPicker> {
             },
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             '2:253–256, 2:260',
             textDirection: TextDirection.ltr,
-            style: TextStyle(color: Colors.white60),
+            style: TextStyle(color: context.colors.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           if (ids.isNotEmpty) ...[

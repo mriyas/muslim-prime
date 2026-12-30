@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
+
 /// Eight-fold star repeated around a central medallion.
 class Rosette extends CustomPainter {
   final Color color;
@@ -90,13 +92,14 @@ class Seal extends StatelessWidget {
   const Seal({super.key, required this.child});
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: const _SealPainter(),
+    painter: _SealPainter(context.colors.primaryContainer),
     child: SizedBox.square(dimension: 44, child: Center(child: child)),
   );
 }
 
 class _SealPainter extends CustomPainter {
-  const _SealPainter();
+  final Color fill;
+  const _SealPainter(this.fill);
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
@@ -105,7 +108,7 @@ class _SealPainter extends CustomPainter {
         for (int i = 0; i < 16; i++)
           center + Offset.fromDirection(i * math.pi / 8, i.isEven ? 21 : 16.2),
       ], true);
-    canvas.drawPath(path, Paint()..color = const Color(0xffeff6ef));
+    canvas.drawPath(path, Paint()..color = fill);
     canvas.drawPath(
       path,
       Paint()
@@ -117,7 +120,7 @@ class _SealPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SealPainter old) => false;
+  bool shouldRepaint(_SealPainter old) => old.fill != fill;
 }
 
 /// Paired brass lanterns for the Ramadan panel.

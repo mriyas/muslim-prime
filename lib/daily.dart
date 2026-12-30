@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'adhan_library.dart';
 import 'adhan_sound.dart';
 import 'app_language.dart';
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'challenge_questions.dart';
 import 'challenge_round.dart';
@@ -30,7 +31,6 @@ import 'journey_data.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'lessons.dart';
 import 'localized_content.dart';
-import 'main.dart' show pine, ink, paper;
 import 'masbooq.dart';
 import 'ornament.dart';
 import 'practice.dart';
@@ -71,20 +71,19 @@ part 'tasbeeh_screen.dart';
 part 'worship.dart';
 part 'worship_steps.dart';
 
-const gold = Color(0xffffdf9b), muted = Color(0xff57736d);
 const titleStyle = TextStyle(
   fontSize: 19,
   fontWeight: FontWeight.w700,
-  color: ink,
   letterSpacing: -.4,
 );
 const gap = SizedBox(height: 16);
 const bridge = MethodChannel('prime/daily');
 
 Widget _prayerTime(
+  BuildContext context,
   DateTime time, {
   TextStyle style = titleStyle,
-  Color periodColor = pine,
+  Color? periodColor,
   double periodSize = 12,
   bool stacked = false,
 }) => Text.rich(
@@ -94,7 +93,7 @@ Widget _prayerTime(
       TextSpan(
         text: '${stacked ? '\n' : ' '}${clockPeriod(time)}',
         style: TextStyle(
-          color: periodColor,
+          color: periodColor ?? context.colors.primary,
           fontSize: periodSize,
           fontWeight: FontWeight.w800,
           letterSpacing: .4,
@@ -240,13 +239,13 @@ class _DailyState extends State<Daily> {
           children: [
             Text(label, textAlign: center ? TextAlign.center : TextAlign.start),
             if (widget.geocoder.usesGoogleMaps)
-              const Text(
+              Text(
                 'Google Maps',
                 softWrap: false,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  color: Color(0xff5e5e5e),
+                  color: context.colors.onSurfaceVariant,
                 ),
               ),
           ],
@@ -389,20 +388,19 @@ class _DailyState extends State<Daily> {
     if (mounted) setState(() {});
   }
 
-  Widget panel(Widget child, {Color color = Colors.white, VoidCallback? tap}) =>
-      Material(
-        color: color,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: BorderSide(
-            color: color == Colors.white
-                ? const Color(0xffe3eae3)
-                : Colors.transparent,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: tap, child: child),
-      );
+  Widget panel(Widget child, {Color? color, VoidCallback? tap}) => Builder(
+    builder: (context) => Material(
+      color: color ?? context.colors.surfaceContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: color == null
+            ? BorderSide(color: context.colors.outlineVariant)
+            : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: tap, child: child),
+    ),
+  );
   Widget tool(
     String name,
     IconData icon,
@@ -428,8 +426,8 @@ class _DailyState extends State<Daily> {
           Text(
             name,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: ink,
+            style: TextStyle(
+              color: context.colors.onSurface,
               fontWeight: FontWeight.w600,
               fontSize: 13,
             ),
@@ -441,8 +439,8 @@ class _DailyState extends State<Daily> {
   Widget get language => LanguagePicker(
     selectedLanguage,
     widget.onLanguage,
-    style: const TextStyle(
-      color: ink,
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: context.colors.onSurface,
       fontSize: 13,
       fontWeight: FontWeight.w600,
     ),
@@ -459,20 +457,20 @@ class _DailyState extends State<Daily> {
         ),
       ),
       const SizedBox(width: 9),
-      const Expanded(
+      Expanded(
         child: Text(
           'Muslim Prime',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
             letterSpacing: -.8,
-            color: ink,
+            color: context.colors.onSurface,
           ),
         ),
       ),
       DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.colors.surfaceContainer,
           borderRadius: BorderRadius.circular(30),
         ),
         child: Padding(
@@ -538,7 +536,7 @@ class _DailyState extends State<Daily> {
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: gold,
-                          foregroundColor: ink,
+                          foregroundColor: pine,
                           padding: const EdgeInsets.symmetric(horizontal: 13),
                         ),
                         onPressed: configure,
@@ -561,6 +559,7 @@ class _DailyState extends State<Daily> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: _prayerTime(
+                          context,
                           next.$2,
                           style: const TextStyle(
                             color: Colors.white,
@@ -606,19 +605,20 @@ class _DailyState extends State<Daily> {
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: target == i ? ink : Colors.white70,
+                                color: target == i ? pine : Colors.white70,
                               ),
                             ),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: _prayerTime(
+                                context,
                                 times[i],
                                 style: TextStyle(
-                                  color: target == i ? ink : Colors.white,
+                                  color: target == i ? pine : Colors.white,
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
                                 ),
-                                periodColor: target == i ? ink : gold,
+                                periodColor: target == i ? pine : gold,
                                 periodSize: 11,
                                 stacked: true,
                               ),
@@ -645,7 +645,7 @@ class _DailyState extends State<Daily> {
           Text(
             strings.dailyYourSupportHelpsUsMaintainMuslimPrime,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: ink, height: 1.5),
+            style: TextStyle(color: context.colors.onSurface, height: 1.5),
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
@@ -679,12 +679,15 @@ class _DailyState extends State<Daily> {
           child: Wrap(
             spacing: 7,
             children: [
-              Text(dateLabel(now), style: const TextStyle(color: muted)),
+              Text(
+                dateLabel(now),
+                style: TextStyle(color: context.colors.onSurfaceVariant),
+              ),
               const Text('·'),
               Text(
                 hijri(now, adjustment, lang, months: strings.hijriMonths),
-                style: const TextStyle(
-                  color: pine,
+                style: TextStyle(
+                  color: context.colors.primary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -702,29 +705,29 @@ class _DailyState extends State<Daily> {
             qibla,
             Icons.explore_outlined,
             openCompass,
-            const Color(0xffd4ebe2),
-            pine,
+            context.colors.primaryContainer,
+            context.colors.primary,
           ),
           tool(
             tasbeeh,
             Icons.blur_circular_rounded,
             openCounter,
-            const Color(0xfff6e6c8),
-            const Color(0xff935c1b),
+            context.colors.goldSurface,
+            context.colors.brass,
           ),
           tool(
             duas,
             Icons.volunteer_activism_outlined,
             () => readCollection(-1),
-            const Color(0xffe6e3f6),
-            const Color(0xff5b548d),
+            context.colors.violetSurface,
+            context.colors.violet,
           ),
           tool(
             calendar,
             Icons.calendar_month_outlined,
             openCalendar,
-            const Color(0xffdcebf5),
-            const Color(0xff2d607b),
+            context.colors.blueSurface,
+            context.colors.blue,
           ),
         ],
       ),
@@ -752,11 +755,14 @@ class _DailyState extends State<Daily> {
               title: Text(strings.quranTopics, style: titleStyle),
               subtitle: Text(
                 strings.topicsIntro,
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: context.colors.onSurfaceVariant),
               ),
-              trailing: const Icon(Icons.chevron_right, color: pine),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: context.colors.primary,
+              ),
             ),
-            color: const Color(0xfffff4de),
+            color: context.colors.goldSurface,
             tap: () => page(
               strings.quranTopics,
               (_) => QuranTopics(
@@ -781,11 +787,14 @@ class _DailyState extends State<Daily> {
               title: Text(strings.hadithProphet, style: hadithTitleStyle),
               subtitle: Text(
                 strings.hadithIntro,
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: context.colors.onSurfaceVariant),
               ),
-              trailing: const Icon(Icons.chevron_right, color: pine),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: context.colors.primary,
+              ),
             ),
-            color: const Color(0xffeeecfa),
+            color: context.colors.violetSurface,
             tap: openHadith,
           ),
           gap,
@@ -799,11 +808,14 @@ class _DailyState extends State<Daily> {
               title: Text(strings.namesOfAllah, style: titleStyle),
               subtitle: Text(
                 strings.namesIntro,
-                style: const TextStyle(color: muted),
+                style: TextStyle(color: context.colors.onSurfaceVariant),
               ),
-              trailing: const Icon(Icons.chevron_right, color: pine),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: context.colors.primary,
+              ),
             ),
-            color: const Color(0xffe1f2ea),
+            color: context.colors.primaryContainer,
             tap: () => page(
               strings.namesOfAllah,
               (_) => NamesLibrary(
@@ -833,10 +845,13 @@ class _DailyState extends State<Daily> {
                 subtitle: Text(
                   '${historyStories.length} stories · ${historyChapters.length} chapters\nAdam to Muhammad ﷺ · English',
                 ),
-                trailing: const Icon(Icons.chevron_right, color: pine),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: context.colors.primary,
+                ),
               ),
             ),
-            color: const Color(0xffeaf4fa),
+            color: context.colors.blueSurface,
             tap: () async {
               final store = prefs ?? await SharedPreferences.getInstance();
               if (mounted) {
@@ -874,10 +889,13 @@ class _DailyState extends State<Daily> {
                 subtitle: Text(
                   'Adam to Muhammad ﷺ\n${prophetStories.length} stories · English',
                 ),
-                trailing: const Icon(Icons.chevron_right, color: pine),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  color: context.colors.primary,
+                ),
               ),
             ),
-            color: const Color(0xfffff4de),
+            color: context.colors.goldSurface,
             tap: () async {
               final store = prefs ?? await SharedPreferences.getInstance();
               if (mounted) {
@@ -904,9 +922,9 @@ class _DailyState extends State<Daily> {
             leading: Image.asset('assets/stickers/mp_daily.png', width: 44),
             title: const Text('Islamic stickers', style: titleStyle),
             subtitle: const Text('14 packs · 299 stickers for WhatsApp'),
-            trailing: const Icon(Icons.chevron_right, color: pine),
+            trailing: Icon(Icons.chevron_right, color: context.colors.primary),
           ),
-          color: const Color(0xffe1f2ea),
+          color: context.colors.primaryContainer,
           tap: () => page('Islamic stickers', (_) => const StickerLibrary()),
         ),
       ],
@@ -919,7 +937,8 @@ class _DailyState extends State<Daily> {
         Column(
           children: [
             for (int i = 0; i < 2; i++) ...[
-              if (i == 1) const Divider(indent: 60, height: 1, color: paper),
+              if (i == 1)
+                Divider(indent: 60, height: 1, color: context.colors.surface),
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 19,
@@ -927,12 +946,12 @@ class _DailyState extends State<Daily> {
                 ),
                 leading: Icon(
                   i == 0 ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
-                  color: i == 0 ? const Color(0xffb87929) : pine,
+                  color: i == 0 ? context.colors.brass : context.colors.primary,
                 ),
                 title: Text(
                   i == 0 ? morning : evening,
-                  style: const TextStyle(
-                    color: ink,
+                  style: TextStyle(
+                    color: context.colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1017,13 +1036,17 @@ class _DailyState extends State<Daily> {
             selectedIndex: tab,
             onDestinationSelected: select,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            labelTextStyle: const WidgetStatePropertyAll(
-              TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w600),
+            labelTextStyle: WidgetStatePropertyAll(
+              TextStyle(
+                color: context.colors.onSurface,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             destinations: [
               for (int i = 0; i < icons.length; i++)
                 NavigationDestination(
-                  icon: Icon(icons[i], color: pine),
+                  icon: Icon(icons[i], color: context.colors.primary),
                   label: labels[i],
                 ),
             ],
@@ -1088,7 +1111,7 @@ class _DailyState extends State<Daily> {
         if (android) ...[
           panel(
             ListTile(
-              leading: const Icon(Icons.alarm_rounded, color: pine),
+              leading: Icon(Icons.alarm_rounded, color: context.colors.primary),
               title: Text(
                 strings.alarmGuide,
                 style: const TextStyle(fontWeight: FontWeight.bold),
@@ -1099,7 +1122,7 @@ class _DailyState extends State<Daily> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => page(strings.alarmGuide, (_) => _AlarmGuide(this)),
             ),
-            color: const Color(0xffe2f3eb),
+            color: context.colors.primaryContainer,
           ),
           gap,
         ],
@@ -1123,14 +1146,18 @@ class _DailyState extends State<Daily> {
                     horizontalTitleGap: 10,
                     minLeadingWidth: 34,
                     tileColor: i == next
-                        ? const Color(0xffe2f3eb)
+                        ? context.colors.primaryContainer
                         : Colors.transparent,
                     leading: CircleAvatar(
                       radius: 17,
-                      backgroundColor: i == next ? pine : paper,
+                      backgroundColor: i == next
+                          ? context.colors.primary
+                          : context.colors.surface,
                       child: Icon(
                         icons[i],
-                        color: i == next ? gold : pine,
+                        color: i == next
+                            ? context.colors.onPrimary
+                            : context.colors.primary,
                         size: 19,
                       ),
                     ),
@@ -1147,12 +1174,12 @@ class _DailyState extends State<Daily> {
                                 : FontWeight.w500,
                           ),
                         ),
-                        _prayerTime(times[i]),
+                        _prayerTime(context, times[i]),
                       ],
                     ),
                     trailing: i == 1 || !android
                         ? const SizedBox(width: 48)
-                        : prayerBell(i),
+                        : prayerBell(context, i),
                   ),
               ],
             ),
@@ -1161,7 +1188,7 @@ class _DailyState extends State<Daily> {
           growthLink(),
           gap,
           if (android) ...[
-            Builder(builder: (_) => adhanSoundTile()),
+            adhanSoundTile(context),
             ListTile(
               title: Text(strings.earlyReminder),
               trailing: DropdownButton<int>(
@@ -1187,7 +1214,7 @@ class _DailyState extends State<Daily> {
               ),
             Text(
               strings.dailyTapABellForAlertsOpenThe,
-              style: const TextStyle(color: muted),
+              style: TextStyle(color: context.colors.onSurfaceVariant),
             ),
           ],
         ],
@@ -1201,7 +1228,7 @@ class _DailyState extends State<Daily> {
     );
   }
 
-  Widget prayerBell(int i, {VoidCallback? changed}) {
+  Widget prayerBell(BuildContext context, int i, {VoidCallback? changed}) {
     final enabled = mask & (1 << i) != 0;
     return Semantics(
       toggled: enabled,
@@ -1214,7 +1241,7 @@ class _DailyState extends State<Daily> {
         },
         icon: Icon(
           enabled ? Icons.notifications_active : Icons.notifications_none,
-          color: pine,
+          color: context.colors.primary,
         ),
       ),
     );
@@ -1226,33 +1253,33 @@ class _DailyState extends State<Daily> {
     sync();
   }
 
-  Widget adhanSoundTile({VoidCallback? changed}) => panel(
-    color: const Color(0xffe2f3eb),
+  Widget adhanSoundTile(BuildContext context, {VoidCallback? changed}) => panel(
+    color: context.colors.primaryContainer,
     ListTile(
       leading: Icon(
         sound ? Icons.graphic_eq_rounded : Icons.volume_off_rounded,
-        color: pine,
+        color: context.colors.primary,
       ),
       minLeadingWidth: 24,
       horizontalTitleGap: 10,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       title: Text(
         strings.adhanSound,
-        style: const TextStyle(fontSize: 13, color: muted),
+        style: TextStyle(fontSize: 13, color: context.colors.onSurfaceVariant),
       ),
       subtitle: FutureBuilder<AdhanRecording>(
         future: _selectedAdhan ??= AdhanLibrary.currentRecording(),
         builder: (context, snapshot) => Text(
           snapshot.data?.title(strings) ??
               (snapshot.hasError ? strings.adhanUnknown : ''),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: pine,
+            color: context.colors.primary,
           ),
         ),
       ),
-      trailing: const Icon(Icons.chevron_right, color: pine),
+      trailing: Icon(Icons.chevron_right, color: context.colors.primary),
       onTap: () async {
         widget.stop();
         await Navigator.of(context).push(
@@ -1463,7 +1490,7 @@ class _DailyState extends State<Daily> {
               ),
               gap,
               if (error != null)
-                Text(error!, style: const TextStyle(color: Colors.red)),
+                Text(error!, style: TextStyle(color: c.colors.error)),
               FilledButton(
                 onPressed: loading
                     ? null
@@ -1561,7 +1588,7 @@ class _DailyState extends State<Daily> {
               gap,
               Text(
                 '${angle.toStringAsFixed(1)}°',
-                style: const TextStyle(fontSize: 40, color: pine),
+                style: TextStyle(fontSize: 40, color: context.colors.primary),
                 textAlign: TextAlign.center,
               ),
               Text(
@@ -1625,14 +1652,14 @@ class _DailyState extends State<Daily> {
                 style: titleStyle,
               ),
             ),
-            ...calendarTimes(selected),
+            ...calendarTimes(c, selected),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> calendarTimes(DateTime day) {
+  List<Widget> calendarTimes(BuildContext context, DateTime day) {
     try {
       final list = schedule?.times(day);
       return [
@@ -1640,7 +1667,7 @@ class _DailyState extends State<Daily> {
           for (int i = 0; i < 6; i++)
             ListTile(
               title: Text(strings.prayerLabels[i]),
-              trailing: _prayerTime(list[i]),
+              trailing: _prayerTime(context, list[i]),
             ),
       ];
     } catch (_) {

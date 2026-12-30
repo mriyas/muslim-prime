@@ -92,7 +92,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
     }
   }
 
-  static const bodyStyle = TextStyle(height: 1.45, color: ink);
+  static const bodyStyle = TextStyle(height: 1.45);
   static const space = SizedBox(height: 10);
 
   Widget step(
@@ -126,7 +126,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
                     title,
                     style: titleStyle.copyWith(
                       fontSize: 17,
-                      color: intro ? Colors.white : ink,
+                      color: intro ? Colors.white : context.colors.onSurface,
                     ),
                   ),
                 ),
@@ -148,11 +148,13 @@ class _AlarmGuideState extends State<_AlarmGuide> {
 
   // A live illustration of the system option. Only Android can change it.
   Widget permission(String label, String method, bool? enabled) {
-    final color = enabled == true ? pine : const Color(0xff884810);
+    final color = enabled == true
+        ? context.colors.primary
+        : context.colors.brass;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
-        color: const Color(0xfff1f6f3),
+        color: context.colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -162,9 +164,12 @@ class _AlarmGuideState extends State<_AlarmGuide> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Muslim Prime',
-                  style: TextStyle(fontWeight: FontWeight.bold, color: muted),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: context.colors.onSurfaceVariant,
+                  ),
                 ),
                 Row(
                   children: [
@@ -195,13 +200,17 @@ class _AlarmGuideState extends State<_AlarmGuide> {
                 space,
                 Row(
                   children: [
-                    const Icon(Icons.open_in_new, size: 18, color: pine),
+                    Icon(
+                      Icons.open_in_new,
+                      size: 18,
+                      color: context.colors.primary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         s.alarmOpen,
-                        style: const TextStyle(
-                          color: pine,
+                        style: TextStyle(
+                          color: context.colors.primary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -230,7 +239,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
               children: [
                 Icon(
                   on ? Icons.notifications_active : Icons.notifications_none,
-                  color: pine,
+                  color: context.colors.primary,
                 ),
                 const SizedBox(width: 6),
                 Text(on ? s.ramadanOn : s.ramadanOff, style: bodyStyle),
@@ -255,12 +264,16 @@ class _AlarmGuideState extends State<_AlarmGuide> {
           Row(
             children: [
               Expanded(child: Text(s.prayerLabels[i], style: bodyStyle)),
-              _prayerTime(times[i], style: titleStyle.copyWith(fontSize: 16)),
-              home.prayerBell(i, changed: refresh),
+              _prayerTime(
+                context,
+                times[i],
+                style: titleStyle.copyWith(fontSize: 16),
+              ),
+              home.prayerBell(context, i, changed: refresh),
             ],
           ),
       const Divider(),
-      home.adhanSoundTile(changed: refresh),
+      home.adhanSoundTile(context, changed: refresh),
       space,
       Text(s.alarmSoundHelp, style: bodyStyle),
     ]);
@@ -273,7 +286,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
         Icon(
           enabled ? Icons.check_circle_outline : Icons.error_outline,
           size: 20,
-          color: enabled ? pine : const Color(0xff884810),
+          color: enabled ? context.colors.primary : context.colors.brass,
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -299,17 +312,17 @@ class _AlarmGuideState extends State<_AlarmGuide> {
         check(s.alarmNotifications, status!['notifications'] == true),
         check(s.adhanSound, home.sound),
         if (status!['silentChannel'] == true)
-          Text(
-            s.alarmChannel,
-            style: const TextStyle(color: Color(0xff884810)),
-          ),
+          Text(s.alarmChannel, style: TextStyle(color: context.colors.brass)),
         const Divider(),
         if (at == null)
-          Text(s.alarmMissing, style: const TextStyle(color: muted))
+          Text(
+            s.alarmMissing,
+            style: TextStyle(color: context.colors.onSurfaceVariant),
+          )
         else
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.event_available, color: pine),
+            leading: Icon(Icons.event_available, color: context.colors.primary),
             title: Text(s.alarmUpcoming),
             subtitle: Text(
               '${status!['nextTitle']}\n${MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(at))}',
@@ -330,7 +343,10 @@ class _AlarmGuideState extends State<_AlarmGuide> {
         label: Text(s.alarmCheck),
       ),
       space,
-      Text(s.alarmTrouble, style: bodyStyle.copyWith(color: muted)),
+      Text(
+        s.alarmTrouble,
+        style: bodyStyle.copyWith(color: context.colors.onSurfaceVariant),
+      ),
     ]);
   }
 
@@ -364,7 +380,7 @@ class _AlarmGuideState extends State<_AlarmGuide> {
               space,
               Text(
                 s.alarmChannel,
-                style: const TextStyle(color: Color(0xff884810)),
+                style: TextStyle(color: context.colors.brass),
               ),
             ],
           ]),

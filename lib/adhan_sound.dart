@@ -4,50 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'adhan_library.dart';
-import 'daily.dart' show gold, titleStyle;
+import 'app_theme.dart';
+import 'daily.dart' show titleStyle;
 import 'l10n/generated/app_localizations.dart';
-import 'main.dart' show pine;
 import 'ornament.dart';
 
-class AdhanSound extends StatelessWidget {
+class AdhanSound extends StatefulWidget {
   const AdhanSound({super.key, this.initialSound = true, this.onSoundChanged});
 
   final bool initialSound;
   final ValueChanged<bool>? onSoundChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final page = _SoundPage(initialSound, onSoundChanged);
-    // The rest of Daily currently supplies a light theme. Keep the system
-    // dark palette local to this route when the host has no dark theme.
-    final theme = Theme.of(context);
-    if (theme.brightness == Brightness.light &&
-        MediaQuery.platformBrightnessOf(context) == Brightness.dark) {
-      return Theme(
-        data: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: pine,
-            brightness: Brightness.dark,
-          ),
-        ),
-        child: page,
-      );
-    }
-    return page;
-  }
+  State<AdhanSound> createState() => _SoundPageState();
 }
 
-class _SoundPage extends StatefulWidget {
-  const _SoundPage(this.initialSound, this.onSoundChanged);
-
-  final bool initialSound;
-  final ValueChanged<bool>? onSoundChanged;
-
-  @override
-  State<_SoundPage> createState() => _SoundPageState();
-}
-
-class _SoundPageState extends State<_SoundPage> {
+class _SoundPageState extends State<AdhanSound> {
   late bool sound = widget.initialSound;
   final library = AdhanLibrary();
   final search = TextEditingController();
@@ -58,9 +30,7 @@ class _SoundPageState extends State<_SoundPage> {
   AdhanFilter filter = AdhanFilter.all;
   AppLocalizations get strings => AppLocalizations.of(context)!;
   ColorScheme get colors => Theme.of(context).colorScheme;
-  Color get surface => colors.brightness == Brightness.light
-      ? Colors.white
-      : colors.surfaceContainer;
+  Color get surface => colors.surfaceContainer;
   bool ready = false, loadError = false, loadingAudio = false, playing = false;
   AudioPlayer? player;
   StreamSubscription<PlayerState>? playback;

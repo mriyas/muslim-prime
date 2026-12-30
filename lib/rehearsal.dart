@@ -321,20 +321,20 @@ class _RehearsalState extends State<_Rehearsal> {
                         Container(
                           decoration: BoxDecoration(
                             color: heard.isEmpty
-                                ? paper
+                                ? context.colors.surface
                                 : check.matched.contains(i)
-                                ? _tints[1]
-                                : _tints[0],
+                                ? context.colors.primaryContainer
+                                : context.colors.goldSurface,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 7),
                           child: ArabicPassage(
                             word,
                             selectable: false,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 29,
                               height: 2.1,
-                              color: ink,
+                              color: context.colors.onSurface,
                             ),
                           ),
                         ),
@@ -371,10 +371,7 @@ class _RehearsalState extends State<_Rehearsal> {
                   ],
                   if (error != null) ...[
                     gap,
-                    Text(
-                      error!,
-                      style: const TextStyle(color: Color(0xff9c4220)),
-                    ),
+                    Text(error!, style: TextStyle(color: context.colors.error)),
                   ],
                   if (heard.isNotEmpty) ...[
                     gap,

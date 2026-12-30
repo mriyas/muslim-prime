@@ -232,9 +232,9 @@ extension _Worship on _AcademyState {
                       if (school != null)
                         Text(
                           schoolName(school),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: muted,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       if (step.illustration case final art?)
@@ -257,10 +257,10 @@ extension _Worship on _AcademyState {
                           line,
                           textDirection: TextDirection.rtl,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 25,
                             height: 1.8,
-                            color: pine,
+                            color: context.colors.primary,
                           ),
                         ),
                       ],
@@ -291,7 +291,7 @@ extension _Worship on _AcademyState {
                     gap,
                     Text(
                       sources,
-                      style: const TextStyle(color: muted),
+                      style: TextStyle(color: context.colors.onSurfaceVariant),
                       textDirection: TextDirection.ltr,
                     ),
                     gap,

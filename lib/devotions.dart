@@ -37,27 +37,31 @@ extension _Devotions on _DailyState {
           children: [
             Row(
               children: [
-                const Icon(Icons.auto_stories_outlined, size: 20, color: pine),
+                Icon(
+                  Icons.auto_stories_outlined,
+                  size: 20,
+                  color: context.colors.primary,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     strings.verseOfDay,
-                    style: const TextStyle(
-                      color: pine,
+                    style: TextStyle(
+                      color: context.colors.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 Text(
                   '${ref.$1}:${ref.$2}',
-                  style: const TextStyle(color: muted),
+                  style: TextStyle(color: context.colors.onSurfaceVariant),
                 ),
                 if (Platform.isAndroid && widget.corpus != null)
                   IconButton(
                     tooltip: strings.storyTitle,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.share_outlined,
-                      color: pine,
+                      color: context.colors.primary,
                       size: 21,
                     ),
                     onPressed: () async {
@@ -81,7 +85,11 @@ extension _Devotions on _DailyState {
                       );
                     },
                   ),
-                const Icon(Icons.chevron_right, size: 18, color: muted),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: context.colors.onSurfaceVariant,
+                ),
               ],
             ),
             gap,
@@ -254,13 +262,21 @@ class _VerseTextState extends State<_VerseText> {
           ArabicPassage(
             p.text(2),
             selectable: false,
-            style: const TextStyle(fontSize: 26, height: 2.0, color: ink),
+            style: TextStyle(
+              fontSize: 26,
+              height: 2.0,
+              color: context.colors.onSurface,
+            ),
           ),
           if (widget.lang != 2) ...[
             const SizedBox(height: 10),
             Text(
               p.text(widget.lang),
-              style: const TextStyle(fontSize: 16, height: 1.55, color: muted),
+              style: TextStyle(
+                fontSize: 16,
+                height: 1.55,
+                color: context.colors.onSurfaceVariant,
+              ),
             ),
           ],
         ],
@@ -378,10 +394,13 @@ class _DuaBrowserState extends State<_DuaBrowser> {
           padding: const EdgeInsets.only(top: 15, bottom: 9),
           child: Row(
             children: [
-              Seal(child: Icon(g.$1, color: pine, size: 20)),
+              Seal(child: Icon(g.$1, color: context.colors.primary, size: 20)),
               const SizedBox(width: 10),
               Expanded(child: Text(label(i), style: titleStyle)),
-              Text('${items.length}', style: const TextStyle(color: muted)),
+              Text(
+                '${items.length}',
+                style: TextStyle(color: context.colors.onSurfaceVariant),
+              ),
             ],
           ),
         ),
@@ -395,14 +414,17 @@ class _DuaBrowserState extends State<_DuaBrowser> {
                 ListTile(
                   title: Text(
                     strings.contentLabel(e.$3[lang]),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: ink,
+                      color: context.colors.onSurface,
                     ),
                   ),
                   subtitle: Text(
                     ref(e),
-                    style: const TextStyle(fontSize: 13, color: muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.colors.onSurfaceVariant,
+                    ),
                   ),
                   trailing: const Icon(Icons.chevron_right, size: 19),
                   onTap: () => openEntry(e),
@@ -427,7 +449,7 @@ class _DuaBrowserState extends State<_DuaBrowser> {
             },
             decoration: InputDecoration(
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.colors.surfaceContainer,
               prefixIcon: const Icon(Icons.search_rounded),
               hintText: strings.devotionsSearchByNeedOrReference,
               suffixIcon: search.text.isEmpty

@@ -12,14 +12,14 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_theme.dart';
 import 'arabic_font.dart';
 import 'coach.dart';
 import 'corpus.dart';
-import 'daily.dart' show gold, gap, muted, titleStyle;
+import 'daily.dart' show gap, titleStyle;
 import 'l10n/generated/app_localizations.dart';
 import 'languages.dart' show clean;
 import 'localized_content.dart';
-import 'main.dart' show pine, ink, paper;
 import 'ornament.dart';
 import 'practice.dart' show speechKey, spokenWords;
 import 'quran_data.dart';
@@ -36,12 +36,7 @@ part 'quran_reader.dart';
 part 'quran_review.dart';
 
 const ocean = Color(0xff073f41);
-const amiri = TextStyle(
-  fontFamily: 'AmiriQuran',
-  fontSize: 27,
-  height: 2.05,
-  color: ink,
-);
+const amiri = TextStyle(fontFamily: 'AmiriQuran', fontSize: 27, height: 2.05);
 final arabicTitles = arabicNames.split(' ');
 final shortNames = chapters.split(' ');
 String title(int s, int lang) =>
@@ -130,13 +125,12 @@ class _Library extends State<QuranLibrary> {
     if (mounted) setState(() {});
   }
 
-  Widget tile(Widget child, {Color color = Colors.white, VoidCallback? tap}) =>
-      Material(
-        color: color,
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: tap, child: child),
-      );
+  Widget tile(Widget child, {Color? color, VoidCallback? tap}) => Material(
+    color: color ?? context.colors.surfaceContainer,
+    borderRadius: BorderRadius.circular(22),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(onTap: tap, child: child),
+  );
   List<int> ids(String key) =>
       (p.getStringList(key) ?? []).map(int.parse).toList();
   Widget banner() {
@@ -217,30 +211,30 @@ class _Library extends State<QuranLibrary> {
       leading: Seal(
         child: Text(
           '${ordinal ?? s}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: pine,
+            color: context.colors.primary,
           ),
         ),
       ),
       title: Text(
         head ?? title(s, lang),
-        style: const TextStyle(
-          color: ink,
+        style: TextStyle(
+          color: context.colors.onSurface,
           fontWeight: FontWeight.w600,
           fontSize: 16,
         ),
       ),
       subtitle: Text(
         subtitle ?? '${count(s)} $ayat   ·   $page ${pageOf(number)}',
-        style: const TextStyle(fontSize: 12, color: muted),
+        style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant),
       ),
       trailing:
           end ??
           (lang == 2
               ? Text(surahTitles[s - 1])
-              : surahArt(s, surahListFont, 26, 88)),
+              : surahArt(context, s, surahListFont, 26, 88)),
       onTap: () => open(number, practice: practice),
     );
   }
@@ -253,7 +247,7 @@ class _Library extends State<QuranLibrary> {
             surah(juzStarts[i]),
             id: juzStarts[i],
             ordinal: i + 1,
-            end: juzArt(i + 1),
+            end: juzArt(context, i + 1),
             head: '$juz ${i + 1}',
             subtitle:
                 '${reference(juzStarts[i])}   ·   $page ${pageOf(juzStarts[i])}',
@@ -270,7 +264,7 @@ class _Library extends State<QuranLibrary> {
             id: id,
             head: labelOf(id, lang),
             subtitle: p.getString('q.note.$id') ?? '$page ${pageOf(id)}',
-            end: const Icon(Icons.bookmark, color: pine),
+            end: Icon(Icons.bookmark, color: context.colors.primary),
           ),
       ];
     }
@@ -308,7 +302,7 @@ class _Library extends State<QuranLibrary> {
                     },
                   ),
             filled: true,
-            fillColor: paper,
+            fillColor: context.colors.surface,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide.none,
@@ -330,7 +324,7 @@ class _Library extends State<QuranLibrary> {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: muted),
+      style: TextStyle(color: context.colors.onSurfaceVariant),
     ),
   );
   List<Widget> plan() {
@@ -482,7 +476,7 @@ class _Library extends State<QuranLibrary> {
               : complete
               ? Icons.offline_pin
               : Icons.download_outlined,
-          color: pine,
+          color: context.colors.primary,
         ),
         onPressed: busy
             ? audio.cancel
@@ -574,9 +568,9 @@ class _Library extends State<QuranLibrary> {
                             child: tile(
                               ListTile(
                                 key: const ValueKey('resume-recitation'),
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.mic_none_rounded,
-                                  color: pine,
+                                  color: context.colors.primary,
                                 ),
                                 title: Text(strings.quranResumeRecitation),
                                 subtitle: Text(
@@ -586,9 +580,9 @@ class _Library extends State<QuranLibrary> {
                                   tooltip: strings.quranRecitationSummary,
                                   onPressed: () =>
                                       open(resume.$1, showReview: true),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.fact_check_outlined,
-                                    color: pine,
+                                    color: context.colors.primary,
                                   ),
                                 ),
                               ),
@@ -609,11 +603,14 @@ class _Library extends State<QuranLibrary> {
                                   ),
                                   child: ChoiceChip(
                                     showCheckmark: false,
-                                    selectedColor: pine,
-                                    backgroundColor: Colors.white,
+                                    selectedColor: context.colors.primary,
+                                    backgroundColor:
+                                        context.colors.surfaceContainer,
                                     side: BorderSide.none,
                                     labelStyle: TextStyle(
-                                      color: i == tab ? Colors.white : pine,
+                                      color: i == tab
+                                          ? context.colors.onPrimary
+                                          : context.colors.primary,
                                       fontWeight: FontWeight.w600,
                                     ),
                                     label: Text(tabs[i]),
@@ -633,7 +630,7 @@ class _Library extends State<QuranLibrary> {
                         sliver: SliverList.builder(
                           itemCount: items.length,
                           itemBuilder: (c, i) => Material(
-                            color: Colors.white,
+                            color: context.colors.surfaceContainer,
                             borderRadius: BorderRadius.vertical(
                               top: i == 0
                                   ? const Radius.circular(22)

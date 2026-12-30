@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:adhan/adhan.dart';
+import 'package:clock/clock.dart' show clock;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -16,8 +17,11 @@ import 'adhan_library.dart';
 import 'adhan_sound.dart';
 import 'app_language.dart';
 import 'arabic_font.dart';
+import 'challenge_questions.dart';
+import 'challenge_round.dart';
 import 'coach.dart';
 import 'corpus.dart';
+import 'divine_names.dart';
 import 'dua_catalog.dart';
 import 'giving.dart';
 import 'history.dart';
@@ -42,6 +46,7 @@ import 'verse_story.dart';
 import 'voice.dart' show speech;
 
 part 'alarm_guide.dart';
+part 'daily_challenge.dart';
 part 'devotions.dart';
 part 'fiqh.dart';
 part 'growth.dart';
@@ -116,6 +121,7 @@ class Daily extends StatefulWidget {
   final int lang;
   final AppLanguage? language;
   final Corpus? corpus;
+  final Future<Corpus>? libraryReady;
   final Speaker speak;
   final ValueChanged<Passage>? ask;
   final VoidCallback stop, quran, hadith;
@@ -131,6 +137,7 @@ class Daily extends StatefulWidget {
     required this.lang,
     this.language,
     required this.corpus,
+    this.libraryReady,
     required this.speak,
     required this.stop,
     required this.onLanguage,
@@ -156,7 +163,7 @@ class _DailyState extends State<Daily> {
   Future<String?>? _placeName;
   SharedPreferences? prefs;
   late final AppLifecycleListener lifecycle;
-  DateTime now = DateTime.now();
+  DateTime now = clock.now();
   late final Timer ticker;
   Schedule? get schedule =>
       point == null ? null : Schedule(point!, method, hanafi);
@@ -253,9 +260,10 @@ class _DailyState extends State<Daily> {
   }
 
   void tick() {
-    final date = DateTime.now();
+    final date = clock.now();
     final changed = !DateUtils.isSameDay(date, now);
     if (changed ||
+        challengeDay(date) != challengeDay(now) ||
         tab == 0 && point != null ||
         tab == 1 && date.minute != now.minute) {
       setState(() => now = date);
@@ -706,7 +714,38 @@ class _DailyState extends State<Daily> {
         children: [
           growthLink(),
           gap,
+          challengeLink(),
+          gap,
           learningLink(),
+          gap,
+          panel(
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 9,
+              ),
+              leading: Image.asset('assets/stickers/mp_names_1.png', width: 48),
+              title: Text(strings.namesOfAllah, style: titleStyle),
+              subtitle: Text(
+                strings.namesIntro,
+                style: const TextStyle(color: muted),
+              ),
+              trailing: const Icon(Icons.chevron_right, color: pine),
+            ),
+            color: const Color(0xffe1f2ea),
+            tap: () => page(
+              strings.namesOfAllah,
+              (_) => NamesLibrary(
+                language: selectedLanguage,
+                voice: prefs?.getInt('q.voice') ?? 0,
+                readVerse: (id) async {
+                  final library = widget.corpus ?? await widget.libraryReady;
+                  if (library == null) throw StateError('Library unavailable');
+                  return (await library.ref(surah(id), ayah(id))).single;
+                },
+              ),
+            ),
+          ),
           gap,
           panel(
             Directionality(
@@ -797,7 +836,7 @@ class _DailyState extends State<Daily> {
             ),
             leading: Image.asset('assets/stickers/mp_daily.png', width: 44),
             title: const Text('Islamic stickers', style: titleStyle),
-            subtitle: const Text('10 packs · 200 stickers for WhatsApp'),
+            subtitle: const Text('14 packs · 299 stickers for WhatsApp'),
             trailing: const Icon(Icons.chevron_right, color: pine),
           ),
           color: const Color(0xffe1f2ea),

@@ -7,19 +7,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:muslim_prime/stickers.dart';
 
 void main() {
-  test('each pack contains a tray icon and 20 distinct WhatsApp stickers', () {
+  test('packs contain a tray icon and distinct WhatsApp stickers', () {
     const dir = 'assets/stickers';
     final packs =
         jsonDecode(File('$dir/packs.json').readAsStringSync()) as List;
-    expect(packs.length, 10);
+    expect(packs.length, 14);
     final ids = <String>{};
     final labels = <String>{};
     for (final p in packs) {
       final id = p['id'];
       expect(ids.add(id), isTrue);
       expect(File('$dir/$id.png').lengthSync(), lessThan(50 * 1024));
-      expect(p['labels'], hasLength(20));
-      for (int i = 0; i < 20; i++) {
+      final size = id == 'mp_names_4'
+          ? 24
+          : id.startsWith('mp_names_')
+          ? 25
+          : 20;
+      expect(p['labels'], hasLength(size));
+      for (int i = 0; i < size; i++) {
         expect(labels.add(p['labels'][i]), isTrue);
         final bytes = File('$dir/${id}_$i.webp').readAsBytesSync();
         expect(bytes.length, lessThan((p['animated'] ? 500 : 100) * 1024));
@@ -27,6 +32,7 @@ void main() {
         expect(latin1.decode(bytes).contains('ANMF'), p['animated']);
       }
     }
+    expect(labels, hasLength(299));
   });
   testWidgets('pack selection, cancellation and missing app', (tester) async {
     var calls = 0;

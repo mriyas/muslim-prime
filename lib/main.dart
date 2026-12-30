@@ -742,6 +742,7 @@ class _HomeState extends State<Home> {
       lang: lang,
       language: widget.language,
       corpus: corpus,
+      libraryReady: widget.download ? libraryReady : null,
       study: study(ready, rows),
       speak: speak,
       stop: stop,

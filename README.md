@@ -86,6 +86,22 @@ On **Today**, tap **Set location** and choose a one-time location fix or enter l
 - Every MP4 includes the reciter credit and Muslim Prime watermark. Tap **Generate video** to render once and follow progress. The advertisement placeholder only appears on this screen. If generation takes less than 10 seconds, a five-second countdown keeps the placeholder visible before the preview opens. When ready, play or scrub the exported MP4 on the same screen. **Save to Gallery** stores it under **Movies/Muslim Prime**. Tap **WhatsApp** to select My status or a chat, or **Facebook** or **Instagram** to choose an available destination. **Share video** opens the Android chooser, which also appears if the selected app is unavailable. The app never posts automatically.
 - The [Assabile Adhan catalog](https://www.assabile.com/adhan-call-prayer) supplies the 259 entries in `assets/adhan-catalog.json`. [Ahmed Al-Haddad, Egypt](https://media.assabile.com/assabile/adhan_3435370/f30b7631d625.mp3) is bundled and is the fallback if the selected file is lost or damaged. Other previews and downloads contact Assabile only on request. Entries without a listed country remain unassigned. Source entry 228 has no listed duration and may fail audio validation.
 
+## Daily Challenge
+
+Open **Today → Daily Challenge** for ten untimed questions. Everyone on the same app version gets the same set until 00:00 UTC. The app saves each answer locally. Return to continue an unfinished round, or tap a completed round to see the score and review mistakes. Completing consecutive days builds a streak. Practice replays leave the first score and streak unchanged. **Copy score** copies a spoiler-free result to the clipboard.
+
+Use **50/50** once per round to remove two incorrect options. Tap a source after answering to read the Quran passage or HadeethEnc report in the study library. For the listening question, **Listen** uses a saved recitation if available and otherwise requests the ayah from EveryAyah. Select **Use a text question instead** to finish entirely offline.
+
+The format and some factual references draw on [Assabile’s daily quiz](https://www.assabile.com/quiz#jouer). Muslim Prime assembles its own localized questions on the device. It does not contact Assabile or send scores to a server. The short ayah pairs come from the bundled [Tanzil](https://tanzil.net/) text. Run `flutter test test/daily_challenge_test.dart` after updating the question pools or study database. New translations and religious study prompts should be reviewed before publication.
+
+## 99 Names of Allah
+
+Open **Today → 99 Names of Allah**. Search by number, Arabic name, transliteration or meaning. Tap a name for its offline pronunciation. Choose a reciter to hear a complete ayah using a saved Quran download or an internet connection. Gold highlights mark the relevant Arabic words. **Related verses** highlights a phrase illustrating the meaning when the name itself is absent.
+
+The catalog follows [Assabile’s list](https://www.assabile.com/asma-ul-husna), beginning with Allah and placing As-Samad after Al-Wahid. It uses selected references from the name pages, additional matches for Allah from the bundled Quran, and separately selected passages for the 27 names without direct references. Meanings in English, Malayalam and Arabic and the related passages await scholarly review. Each verse row in `assets/names/catalog.json` starts with a one-based Quran ID followed by zero-based word positions in the unchanged Arabic text of `assets/study.gz`, including any opening basmalah in the word count.
+
+The [individual pronunciations](https://github.com/soachishti/Asma-ul-Husna) use source clips 0–66 and 68–99 in catalog order. The distribution includes the [recordings’ license](assets/names/LICENSE.txt). Run `python tool/name_stickers.py` to regenerate the four static packs and their tray icons after changing Arabic names. The **WhatsApp stickers** shortcut shows all four packs. **View sticker pack** opens the selected name’s pack with its sticker first in the preview. WhatsApp confirms each pack separately.
+
 ## Travel and pilgrimage
 
 Open **Today → Travel & pilgrimage** in English, Malayalam or Arabic.

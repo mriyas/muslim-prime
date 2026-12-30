@@ -160,5 +160,10 @@ for p,(key,title,emoji,raw) in enumerate(packs):
         if i in (0,1,9,11,16):
             thumb=frames[0].resize((100,100))
             sheet.paste(thumb,((p%2*5+[0,1,9,11,16].index(i))*100,p//2*100),thumb)
-(out/'packs.json').write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n')
+# The name packs are rendered separately by name_stickers.py.
+manifest = out / 'packs.json'
+if manifest.exists():
+    catalog.extend(p for p in json.loads(manifest.read_text(encoding='utf8'))
+                   if p['id'].startswith('mp_names_'))
+manifest.write_text(json.dumps(catalog,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
 sheet.save('.runtime/stickers.png')

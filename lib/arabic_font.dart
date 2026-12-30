@@ -94,12 +94,16 @@ class ArabicPassage extends StatelessWidget {
   final TextStyle style;
   final bool selectable;
   final int? maxLines;
+
+  /// Zero-based positions in the original, space-separated ayah.
+  final Set<int> highlights;
   const ArabicPassage(
     this.text, {
     super.key,
     this.style = const TextStyle(fontSize: 22, height: 2),
     this.selectable = true,
     this.maxLines,
+    this.highlights = const {},
   });
   @override
   Widget build(BuildContext context) {
@@ -107,7 +111,11 @@ class ArabicPassage extends StatelessWidget {
         context.dependOnInheritedWidgetOfExactType<_Family>()?.value ??
         'QPCHafs';
     final typography = style.copyWith(fontFamily: family, letterSpacing: 0);
-    final span = TextSpan(children: readingSpans(family, text));
+    final span = TextSpan(
+      children: highlights.isEmpty
+          ? readingSpans(family, text)
+          : highlightedReadingSpans(family, text, highlights),
+    );
     if (selectable) {
       return SelectableText.rich(
         span,
@@ -123,6 +131,29 @@ class ArabicPassage extends StatelessWidget {
       overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
     );
   }
+}
+
+List<TextSpan> highlightedReadingSpans(
+  String family,
+  String text,
+  Set<int> highlights,
+) {
+  var index = 0;
+  return [
+    for (final match in RegExp(r'\S+|\s+').allMatches(text))
+      if (match[0]!.trim().isEmpty)
+        TextSpan(text: match[0])
+      else
+        TextSpan(
+          text: match[0],
+          style: TextStyle(
+            fontFamily: readingFont(family, match[0]!),
+            backgroundColor: highlights.contains(index++)
+                ? const Color(0xffffdf9b)
+                : null,
+          ),
+        ),
+  ];
 }
 
 const surahListFont = 'SurahNameV1';

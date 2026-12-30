@@ -128,6 +128,7 @@ flutter:
         - asset: assets/Lateef.ttf
   assets:
     - assets/
+    - assets/names/
     - assets/stickers/
     - assets/worship/
     - assets/stories/

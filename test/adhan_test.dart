@@ -59,7 +59,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  test('259 unique recordings, one offline MP3 and no Ogg asset', () async {
+  test('259 unique recordings, one offline adhan and no Ogg asset', () async {
     final catalog = library.catalog;
     expect(catalog, hasLength(259));
     expect(catalog.map((r) => r.id).toSet(), hasLength(259));
@@ -86,7 +86,10 @@ void main() {
       manifest.listAssets().where(
         (p) => p.endsWith('.mp3') || p.endsWith('.ogg'),
       ),
-      [AdhanRecording.asset],
+      unorderedEquals([
+        AdhanRecording.asset,
+        for (int i = 1; i <= 99; i++) 'assets/names/$i.mp3',
+      ]),
     );
     expect(library.selected, asset);
     expect((await AdhanLibrary.currentRecording()).id, asset.id);

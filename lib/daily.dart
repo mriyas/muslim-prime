@@ -44,6 +44,7 @@ import 'reader.dart';
 import 'recitation.dart' show khatamRead, Recitations, surah, ayah, reference;
 import 'sky.dart';
 import 'stickers.dart';
+import 'tasbeeh.dart';
 import 'verse_story.dart';
 import 'voice.dart' show speech;
 
@@ -63,6 +64,9 @@ part 'prayer_types.dart';
 part 'ramadan.dart';
 part 'rehearsal.dart';
 part 'shelves.dart';
+part 'tasbeeh_beads.dart';
+part 'tasbeeh_options.dart';
+part 'tasbeeh_screen.dart';
 part 'worship.dart';
 part 'worship_steps.dart';
 

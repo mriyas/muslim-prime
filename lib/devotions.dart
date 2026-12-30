@@ -211,121 +211,12 @@ extension _Devotions on _DailyState {
     );
   }
 
-  void openCounter() {
-    var count = prefs?.getInt('count') ?? 0;
-    var goal = prefs?.getInt('goal') ?? 33;
-    page(
-      tasbeeh,
-      (c) => StatefulBuilder(
-        builder: (c, update) {
-          void save(int value) {
-            update(() => count = value);
-            prefs?.setInt('count', count);
-          }
-
-          return ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.all(24),
-            children: [
-              Center(
-                child: Wrap(
-                  spacing: 10,
-                  children: [
-                    for (final n in [33, 99, 100])
-                      ChoiceChip(
-                        label: Text('$n'),
-                        selected: goal == n,
-                        onSelected: (_) {
-                          update(() => goal = n);
-                          prefs?.setInt('goal', goal);
-                        },
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 40),
-              Center(
-                child: SizedBox.square(
-                  dimension: 242,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        value: count == 0 ? 0 : ((count - 1) % goal + 1) / goal,
-                        strokeWidth: 7,
-                        backgroundColor: const Color(0xffd9e6dd),
-                        color: const Color(0xffbe9145),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            shape: const CircleBorder(),
-                          ),
-                          onPressed: () {
-                            save(count + 1);
-                            if (count % goal == 0) {
-                              HapticFeedback.heavyImpact();
-                            } else {
-                              HapticFeedback.selectionClick();
-                            }
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FittedBox(
-                                child: Text(
-                                  '$count',
-                                  style: const TextStyle(fontSize: 60),
-                                ),
-                              ),
-                              Text(
-                                strings.devotionsTapToCount,
-                                style: const TextStyle(color: gold),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  IconButton(
-                    tooltip: strings.devotionsUndo,
-                    onPressed: count == 0 ? null : () => save(count - 1),
-                    icon: const Icon(Icons.undo),
-                  ),
-                  TextButton.icon(
-                    onPressed: () {
-                      final old = count;
-                      save(0);
-                      ScaffoldMessenger.of(c).showSnackBar(
-                        SnackBar(
-                          content: Text(strings.devotionsCounterReset),
-                          action: SnackBarAction(
-                            label: strings.devotionsUndo,
-                            onPressed: () {
-                              if (c.mounted) save(old);
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: Text(strings.devotionsReset),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
+  Future<void> openCounter() async {
+    final store = prefs ?? await SharedPreferences.getInstance();
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => TasbeehScreen(store)));
+    widget.stop();
   }
 }
 

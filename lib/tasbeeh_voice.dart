@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
@@ -7,6 +8,7 @@ import 'practice.dart';
 import 'tasbeeh.dart';
 import 'tasbeeh_audio.dart';
 import 'tasbeeh_keywords.dart';
+import 'tasbeeh_live.dart';
 import 'tasbeeh_pattern.dart';
 import 'voice.dart';
 
@@ -19,9 +21,9 @@ class DhikrMatcher {
 
   // Short Arabic utterances sometimes come back in Latin script.
   static final _aliases = {
-    RegExp(r'\bsubhan\s*allah\b', caseSensitive: false): 'سبحان الله',
-    RegExp(r'\balhamdu\s*lillah\b', caseSensitive: false): 'الحمد لله',
-    RegExp(r'\ballahu?\s*akbar\b', caseSensitive: false): 'الله أكبر',
+    RegExp(r'\bs[uo]bha+n[a]?\s*al+ah\b', caseSensitive: false): 'سبحان الله',
+    RegExp(r'\balhamd[ui]\s*lil+ah\b', caseSensitive: false): 'الحمد لله',
+    RegExp(r'\ballah[uo]?\s*akba+r\b', caseSensitive: false): 'الله أكبر',
   };
 
   static String? _custom(String text) {
@@ -44,6 +46,28 @@ class DhikrMatcher {
   bool _confirmed = false;
   int _pending = 0, _recent = 0;
   int get pending => _pending;
+
+  // Only compare a complete short dhikr. Don't turn a prefix, a different
+  // known phrase or an extra word into the selected one.
+  static bool _near(String heard, String target) {
+    if (heard == target ||
+        _known.containsValue(heard) ||
+        (heard.length - target.length).abs() > 1) {
+      return false;
+    }
+    int i = 0;
+    while (i < heard.length && i < target.length && heard[i] == target[i]) {
+      i++;
+    }
+    if (i == heard.length || i == target.length) return false;
+    if (heard.length == target.length) {
+      return heard.substring(i + 1) == target.substring(i + 1);
+    }
+    final longer = heard.length > target.length ? heard : target;
+    final shorter = heard.length > target.length ? target : heard;
+    return 'اويهل'.contains(longer[i]) &&
+        longer.substring(i + 1) == shorter.substring(i);
+  }
 
   // Only an identified or explicitly confirmed run can bridge a bad ASR
   // result. A pause, a different dhikr or a different sound breaks the run.
@@ -83,7 +107,14 @@ class DhikrMatcher {
         .replaceAll('الحمد الله', 'الحمد لله')
         .replaceAll('الحمد للله', 'الحمد لله');
     final phrase = c.phrase;
-    final heard = speechKey(text);
+    var heard = speechKey(text);
+    if (keyword == null &&
+        TasbeehLiveModel.words.contains(phrase?.name) &&
+        _near(heard, _known[phrase]!)) {
+      text = phrase!.arabic;
+      heard = _known[phrase]!;
+      _prefix = [];
+    }
     final target = c.selected == Tasbeeh.free
         ? _longestFirst.where(heard.contains).firstOrNull
         : _known[phrase] ?? _custom(c.custom[c.selected] ?? '');
@@ -132,8 +163,7 @@ class DhikrMatcher {
     _last = null;
     _confirmed = false;
     _recent = 0;
-    // A final isolated repetition can be too short for acoustic alignment.
-    // Offer a one-letter near match for review, never add it automatically.
+    // Longer and custom phrases still require review for unclear words.
     if (pattern == null &&
         target != null &&
         target.length >= 6 &&
@@ -237,7 +267,21 @@ class TasbeehRecognizer {
   final String path;
   final TasbeehKeywords? keywords;
   ({String word, int end, RepetitionPattern pattern})? _previous;
+  ({String word, Float32List features})? _example;
   static TasbeehKeywords? _loaded;
+  static TasbeehLiveModel? _live;
+
+  static Future<TasbeehSpotter?> spotter() async {
+    try {
+      final model = _live ??= TasbeehLiveModel.fromBytes(
+        await rootBundle.load('assets/tasbeeh-live.bin'),
+      );
+      return TasbeehSpotter(model);
+    } catch (_) {
+      // Existing clip-based recognition still works without the small model.
+      return null;
+    }
+  }
 
   static Future<TasbeehKeywords?> _loadKeywords() async {
     try {
@@ -252,6 +296,20 @@ class TasbeehRecognizer {
   static Future<TasbeehRecognizer> load(String path) async =>
       TasbeehRecognizer(path, _loaded ??= await _loadKeywords());
 
+  // Retain only a normalized example of a complete, independently verified
+  // utterance in this session. Repeated pronunciation differences should
+  // not cause a round trip through the general speech model every time.
+  void remember(Dhikr? word, TasbeehClip clip) {
+    if (word == null ||
+        !TasbeehLiveModel.words.contains(word.name) ||
+        clip.pattern != null ||
+        clip.end - clip.start < 450) {
+      return;
+    }
+    final features = TasbeehKeywords.features(clip);
+    if (features != null) _example = (word: word.name, features: features);
+  }
+
   Future<({Dhikr? keyword, String text, RepetitionPattern? pattern})> recognize(
     Tasbeeh counter,
     TasbeehClip clip,
@@ -263,7 +321,12 @@ class TasbeehRecognizer {
     if (model != null &&
         (counter.selected == Tasbeeh.free ||
             TasbeehKeywords.names.contains(selected))) {
-      final direct = model.identify(clip);
+      final example = _example;
+      final direct = model.identify(
+        clip,
+        selected: selected,
+        example: example?.word == selected ? example?.features : null,
+      );
       final cycles = direct == null ? model.resolveCycles(clip) : null;
       final name = direct ?? cycles?.word;
       final pattern = cycles?.pattern ?? clip.pattern;
@@ -309,6 +372,7 @@ class TasbeehVoice {
     required this.onStatus,
     required this.onFailure,
     required this.onLevel,
+    this.audioSource,
   });
 
   final Tasbeeh counter;
@@ -317,9 +381,15 @@ class TasbeehVoice {
   final void Function(VoiceStatus) onStatus;
   final void Function(VoiceFailure) onFailure;
   final void Function(double) onLevel;
+
+  /// Optionally replay 16 kHz mono PCM through the same counting pipeline.
+  /// A replay never opens the microphone.
+  final Stream<Uint8List>? audioSource;
   static const microphone = EventChannel('prime/tasbeehMic');
   final _audio = TasbeehAudio();
   final _matcher = DhikrMatcher();
+  TasbeehSpotter? _spotter;
+  final _hits = <({String word, int center})>[];
   int get pending => _matcher.pending;
 
   final _pending = Queue<TasbeehClip>();
@@ -343,17 +413,25 @@ class TasbeehVoice {
       if (path == null) return _fail(VoiceFailure.model);
       _recognizer = await TasbeehRecognizer.load(path);
       if (_closed) return;
-      _status(VoiceStatus.permission);
-      final allowed = await speech.invokeMethod<bool>('permission');
-      if (_closed) return;
-      if (allowed != true) return _fail(VoiceFailure.permission);
-      _stream = microphone
-          .receiveBroadcastStream()
+      if (counter.selected == Tasbeeh.free ||
+          TasbeehLiveModel.words.contains(counter.phrase?.name)) {
+        _spotter = await TasbeehRecognizer.spotter();
+        if (_closed) return;
+      }
+      if (audioSource == null) {
+        _status(VoiceStatus.permission);
+        final allowed = await speech.invokeMethod<bool>('permission');
+        if (_closed) return;
+        if (allowed != true) return _fail(VoiceFailure.permission);
+      }
+      _stream = (audioSource ?? microphone.receiveBroadcastStream())
           .timeout(const Duration(seconds: 6))
           .listen(
             _frame,
             onError: (Object _) => _fail(VoiceFailure.microphone),
-            onDone: () => _fail(VoiceFailure.microphone),
+            onDone: audioSource == null
+                ? () => _fail(VoiceFailure.microphone)
+                : finish,
           );
     } catch (_) {
       _fail(
@@ -379,14 +457,87 @@ class TasbeehVoice {
       _ready = true;
       _status(VoiceStatus.listening);
     }
-    for (final clip in _audio.add(data, long: _long)) {
+    for (final clip in _audio.add(
+      data,
+      long: _long,
+      onFrame: _spotter == null ? null : _listen,
+    )) {
+      if (_closed) return;
       _enqueue(clip);
       if (_closed) return;
     }
-    onLevel(_audio.level);
+    if (!_closed) onLevel(_audio.level);
+  }
+
+  void _listen(Int16List samples, double rms) {
+    if (_closed || counter.finished) return;
+    final hit = _spotter!.observe(samples, rms, counter.phrase?.name);
+    if (hit == null ||
+        (counter.selected != Tasbeeh.free &&
+            counter.phrase?.name != hit.word)) {
+      return;
+    }
+    _hits.add(hit);
+    _increment(1);
+  }
+
+  void _increment(int times) {
+    final wasBelow = counter.dailyProgress < counter.dailyGoal;
+    final phrase = counter.phrase;
+    bool boundary = false;
+    for (
+      int i = 0;
+      i < times && counter.phrase == phrase && !counter.finished;
+      i++
+    ) {
+      if (counter.increment()) boundary = true;
+    }
+    if (!_finishing) _status(VoiceStatus.listening);
+    onCounts(
+      boundary || wasBelow && counter.dailyProgress >= counter.dailyGoal,
+    );
   }
 
   void _enqueue(TasbeehClip clip) {
+    final phrase = counter.phrase;
+    final confirmed =
+        phrase != null &&
+        clip.pattern == null &&
+        (_spotter?.confirmsEnd(phrase.name, clip.start, clip.end) ?? false);
+    _spotter?.consumeThrough(clip.end);
+    // Fast hits update the UI immediately, even if an older clip is still
+    // decoding. Retire them at the same disjoint boundary used by the
+    // fallback. A verified pattern can supply only the missing repetitions.
+    final hits = _hits.where((h) => h.center <= clip.end).toList();
+    _hits.removeWhere((h) => h.center <= clip.end);
+    if (hits.isNotEmpty) {
+      final pattern = clip.pattern;
+      final word = hits.first.word;
+      if (hits.length == 1 && pattern == null && clip.end - clip.start < 1750) {
+        _recognizer.remember(Dhikr.values.byName(word), clip);
+      }
+      if (pattern != null &&
+          pattern.count > hits.length &&
+          hits.every((h) => h.word == word) &&
+          (counter.selected == Tasbeeh.free || counter.phrase?.name == word) &&
+          (_recognizer.keywords?.identify(clip) == word ||
+              (pattern.score >= .67 &&
+                  pattern.count == hits.length + 1 &&
+                  pattern.cycle.length >= 18 * 16))) {
+        _increment(pattern.count - hits.length);
+      }
+      return;
+    }
+    if (confirmed &&
+        _recognizer.keywords?.identify(
+              clip,
+              selected: phrase.name,
+              endingMatch: true,
+            ) ==
+            phrase.name) {
+      _increment(1);
+      return;
+    }
     // Keep inferred boundaries intact while the previous clip is decoding.
     if (_pendingBytes + clip.pcm.length > 45 * 32000) {
       _fail(VoiceFailure.microphone);
@@ -404,8 +555,10 @@ class TasbeehVoice {
       while (!_closed && _pending.isNotEmpty) {
         final clip = _pending.removeFirst();
         _pendingBytes -= clip.pcm.length;
+        final target = counter.phrase;
         final result = await _recognizer.recognize(counter, clip);
         if (_closed) return;
+        if (counter.phrase != target) continue;
         bool boundary = false;
         final wasBelow = counter.dailyProgress < counter.dailyGoal;
         final matched = _matcher.accept(
@@ -420,6 +573,12 @@ class TasbeehVoice {
           pattern: result.pattern,
         );
         _lastEnd = clip.end;
+        if (matched == 1 &&
+            result.keyword == null &&
+            target != null &&
+            speechKey(result.text) == speechKey(target.arabic)) {
+          _recognizer.remember(target, clip);
+        }
         if (matched > 0) {
           onCounts(
             boundary || wasBelow && counter.dailyProgress >= counter.dailyGoal,
@@ -463,6 +622,8 @@ class TasbeehVoice {
 
   void stop() {
     _closed = true;
+    _spotter = null;
+    _hits.clear();
     _pending.clear();
     unawaited(_stream?.cancel());
     _stream = null;

@@ -72,7 +72,11 @@ class TasbeehAudio {
     }
   }
 
-  Iterable<TasbeehClip> add(Uint8List frame, {required bool long}) sync* {
+  Iterable<TasbeehClip> add(
+    Uint8List frame, {
+    required bool long,
+    void Function(Int16List samples, double rms)? onFrame,
+  }) sync* {
     final data = ByteData.sublistView(frame);
     for (var i = 0; i < data.lengthInBytes; i += 2) {
       _pcm[_frames * _hop + _partial++] = data.getInt16(i, Endian.little);
@@ -84,6 +88,7 @@ class TasbeehAudio {
         power += _pcm[k] * _pcm[k];
       }
       final rms = math.sqrt(power / _hop);
+      onFrame?.call(Int16List.sublistView(_pcm, base, base + _hop), rms);
       _clock++;
       _observe(rms);
       level = ((rms - _gate * .55) / 1800).clamp(0, 1);

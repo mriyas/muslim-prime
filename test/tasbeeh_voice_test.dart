@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -97,15 +98,26 @@ void main() {
     expect(say('سبحان الله'), 0);
   });
 
-  test('an unclear final word is offered once, never automatically added', () {
-    counter.selected = Dhikr.takbir.name;
-    expect(say('الله أخبر'), 0);
-    expect(matcher.pending, 1);
-    matcher.review(false);
-    expect(matcher.pending, 0);
-    expect(say('الحمد لله'), 0);
-    expect(matcher.pending, 0);
-  });
+  test(
+    'small pronunciation differences count once for a selected short phrase',
+    () {
+      counter.selected = Dhikr.subhan.name;
+      expect(say('سبهان الله'), 1);
+      expect(say('سبحن الله'), 1);
+      expect(say('Subhaan Allah'), 1);
+      expect(say('سبحانك الله'), 0);
+      expect(say('سبحان'), 0);
+      counter.selected = Dhikr.hamd.name;
+      expect(say('الهمد لله'), 1);
+      counter.selected = Dhikr.takbir.name;
+      expect(say('الله أخبر'), 1);
+      expect(say('الله'), 0);
+      expect(say('الله أكبر جدًا'), 1);
+      expect(matcher.pending, 0);
+      expect(say('الحمد لله'), 0);
+      expect(matcher.pending, 0);
+    },
+  );
 
   test('a short unpatterned clip cannot double count a looping transcript', () {
     final audio = TasbeehAudio();
@@ -130,6 +142,7 @@ void main() {
   });
 
   test('bundled keyword model rejects a repeated non-speech signal', () async {
+    expect(await TasbeehRecognizer.spotter(), isNotNull);
     final recognizer = await TasbeehRecognizer.load('unused');
     expect(recognizer.keywords, isNotNull);
     final audio = TasbeehAudio();
@@ -281,6 +294,76 @@ void main() {
 
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  test('a partial Subhan alone does not complete a recitation', () async {
+    final raw = File('test/fixtures/tasbeeh/subhan-incomplete.pcm')
+        .readAsBytesSync();
+    final bytes = Uint8List(raw.length + 32000)..setAll(16000, raw);
+    final spotter = (await TasbeehRecognizer.spotter())!;
+    final engine = await TasbeehRecognizer.load('unused');
+    final clip = TasbeehAudio()
+        .add(
+          bytes,
+          long: false,
+          onFrame: (pcm, rms) {
+            expect(spotter.observe(pcm, rms, 'subhan'), isNull);
+          },
+        )
+        .single;
+    expect(
+      engine.keywords!.identify(
+        clip,
+        selected: 'subhan',
+        endingMatch: spotter.confirmsEnd('subhan', clip.start, clip.end),
+      ),
+      isNull,
+    );
+    expect(say('سبحان'), 0);
+    expect(counter.count, 0);
+  });
+
+  // Independent synthetic Arabic speech, 16 kHz mono s16le. Deliver the
+  // same 50 ms buffers as Android. Time is measured on the audio clock.
+  for (final (file, expected) in [('variant', 1), ('four', 4)]) {
+    test(
+      'live SubhanAllah $file updates during speech and drains once',
+      () async {
+        final bytes = File('test/fixtures/tasbeeh/subhan-$file.pcm')
+            .readAsBytesSync();
+        final input = StreamController<Uint8List>(sync: true);
+        final times = <int>[];
+        final done = Completer<void>();
+        int clock = 0;
+        final voice = TasbeehVoice(
+          counter,
+          audioSource: input.stream,
+          onCounts: (_) => times.add(clock),
+          onStatus: (_) {},
+          onLevel: (_) {},
+          onFailure: (failure) => done.completeError(failure),
+          onFinished: done.complete,
+        );
+        addTearDown(voice.stop);
+        await voice.start(() async => 'unused');
+        for (int i = 0; i < bytes.length; i += 1600) {
+          clock += 50;
+          input.add(
+            Uint8List.sublistView(bytes, i, math.min(bytes.length, i + 1600)),
+          );
+        }
+        expect(times, hasLength(expected));
+        expect(times.first, lessThanOrEqualTo(1750));
+        for (int i = 1; i < times.length; i++) {
+          expect(times[i] - times[i - 1], inInclusiveRange(800, 1700));
+        }
+        await input.close();
+        await done.future;
+        expect(voice.pending, 0);
+        expect(counter.count, expected);
+        expect(counter.dailyProgress, expected);
+      },
+    );
+  }
   final silence = Uint8List(1600);
   final voiced = (Int16List(800)..fillRange(0, 800, 1200)).buffer.asUint8List();
   const voice = Key('tasbeeh.voice');
@@ -362,6 +445,27 @@ void main() {
       expect(stops, 1);
       await press(t, tap);
       expect(Tasbeeh(prefs).dailyProgress, 4);
+    },
+  );
+
+  testWidgets(
+    'a clear recitation updates while an older clip is still decoding',
+    (t) async {
+      final slow = Completer<String>();
+      await show(t, decode: () => slow.future);
+      await press(t, voice);
+      await clip(t);
+      expect(decodes, 1);
+      final bytes = File('test/fixtures/tasbeeh/subhan-variant.pcm')
+          .readAsBytesSync();
+      mic.success(bytes);
+      await t.pumpAndSettle();
+      expect(Tasbeeh(prefs).count, 1);
+      slow.complete('');
+      await t.pumpAndSettle();
+      await press(t, voice);
+      expect(Tasbeeh(prefs).count, 1);
+      expect(decodes, 1);
     },
   );
 

@@ -30,15 +30,47 @@ class TasbeehKeywords {
 
   /// Require both an absolute match and a lead over the other phrases.
   /// A single utterance has no repeated cycle to corroborate its identity.
-  String? identify(TasbeehClip clip) {
+  String? identify(
+    TasbeehClip clip, {
+    String? selected,
+    Float32List? example,
+    bool endingMatch = false,
+  }) {
     final repeating = clip.pattern != null;
     final query = features(clip);
     if (query == null) return null;
-    final matches = scores(query, cyclic: repeating);
+    final useExample = !repeating && example != null && selected != null;
+    final matches = scores(
+      query,
+      cyclic: repeating,
+      anchor: useExample ? example : null,
+    );
+    if (useExample) {
+      final local = matches.last;
+      matches.last = -1;
+      if (local >= .64 && local >= matches.reduce(math.max) + .08) {
+        return selected;
+      }
+    }
     final best = matches.reduce(math.max);
     final index = matches.indexOf(best);
     matches[index] = -1;
     final margin = best - matches.reduce(math.max);
+    if (endingMatch &&
+        !repeating &&
+        names[index] == selected &&
+        best >= .35 &&
+        margin >= .04) {
+      return selected;
+    }
+    // A distinctly closer match to the selected short phrase can tolerate
+    // a changed vowel or ending. Free counting has no such prior.
+    if (!repeating &&
+        names[index] == selected &&
+        best >= .63 &&
+        margin >= .10) {
+      return selected;
+    }
     // Require stronger phonetic evidence when two cycles align only weakly.
     final pattern = clip.pattern;
     final (minimum, lead) = switch (pattern) {

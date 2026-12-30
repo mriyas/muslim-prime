@@ -14,10 +14,17 @@ Float32List recitationFeatures(Int16List pcm) {
   return Float32List.sublistView(features, 0, features.length ~/ 160 * 160);
 }
 
-/// Mean and variance normalized log-mel frames, 80 values per frame.
-Float32List melFrames(Int16List pcm, {required int hop}) {
+/// 80 log-mel values per frame. Streaming consumers normalize over the
+/// complete candidate phrase, not over individual microphone buffers.
+Float32List melFrames(
+  Int16List pcm, {
+  required int hop,
+  bool normalize = true,
+}) {
   final frames = 1 + (pcm.length - 400) ~/ hop;
-  if (frames < 4) throw const FormatException('Short recording');
+  if (frames < (normalize ? 4 : 1)) {
+    throw const FormatException('Short recording');
+  }
   final window = List.generate(
     400,
     (i) => math.pow(.5 - .5 * math.cos(2 * math.pi * i / 399), .85).toDouble(),
@@ -84,6 +91,7 @@ Float32List melFrames(Int16List pcm, {required int hop}) {
       data[f * 80 + j] = x;
     }
   }
+  if (!normalize) return data;
   for (int j = 0; j < 80; j++) {
     final mean = sum[j] / frames;
     final sd = math.sqrt(

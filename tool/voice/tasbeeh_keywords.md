@@ -1,5 +1,20 @@
 # Tasbeeh keyword references
 
+## Live detection
+
+`assets/tasbeeh-live.bin` is a separate 50,128-byte classifier used while the microphone is active. It checks overlapping durations every 50 ms. Each decision uses 16 time positions and 16 pooled log-mel bands, normalized over that candidate. A 48-unit ReLU layer feeds four outputs for background or other speech, SubhanAllah, Alhamdulillah and Allahu Akbar. The file contains little-endian float32 weights and biases in layer order.
+
+To train with a local copy of Piper's `ar_JO-kareem-medium.onnx` and its JSON configuration, install `piper-tts` 1.9.3 and NumPy in a separate Python environment. Use an empty directory for the reference speech. Synthesis varies between runs. The training script applies pitch, speed, timing, echo and noise variations to these synthetic samples. It also includes partial phrases and unrelated Arabic speech as negatives.
+
+```sh
+python tool/voice/tasbeeh_examples.py /path/to/ar_JO-kareem-medium.onnx .runtime/training
+python tool/voice/train_tasbeeh.py .runtime/training .runtime/candidate.bin
+```
+
+The regression tests in `test/tasbeeh_voice_test.dart` use separate 16 kHz mono signed little-endian PCM generated with that same synthetic voice. They cover four uninterrupted repetitions, a single pronunciation variant with a softer consonant and altered pitch, and an incomplete phrase. These fixtures are excluded from training. Use a real device to measure elapsed time between the end of speech and the Flutter frame showing the count. Fast file replay alone cannot measure this delay.
+
+## Clip verification
+
 The app bundles 24 quantized acoustic templates in `assets/tasbeeh-keywords.bin`. The templates contain normalized log-mel features from synthetic Arabic speech. The app compares them locally. It never trains on microphone recordings. A session keeps the most recent confidently matched cycle in memory to verify nearby repetitions.
 
 ## Building a new template set

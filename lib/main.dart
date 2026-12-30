@@ -271,7 +271,18 @@ class _HomeState extends State<Home> {
     }
   }
 
-  Future<void> prepareVoice() async {
+  Future<void>? _preparingSpeech;
+  Future<void> prepareVoice() => _preparingSpeech ??= _loadVoice().whenComplete(
+    () => _preparingSpeech = null,
+  );
+
+  Future<String?> _tasbeehModel() async {
+    if (!mounted || busy) return null;
+    if (speechPath == null) await prepareVoice();
+    return mounted && !busy ? speechPath : null;
+  }
+
+  Future<void> _loadVoice() async {
     if (!Platform.isAndroid) return;
     update(() {
       voiceFailed = false;
@@ -568,7 +579,6 @@ class _HomeState extends State<Home> {
             link('QuranEnc', Uri.parse('https://quranenc.com/')),
             heading('HadeethEnc.com'),
             paragraph(strings.hadithEditionNote),
-            link('HadeethEnc', Uri.parse('https://hadeethenc.com/')),
             link(
               'Quranic Arabic Corpus · Kais Dukes, v0.4',
               Uri.parse('https://corpus.quran.com/'),
@@ -635,7 +645,8 @@ class _HomeState extends State<Home> {
                 onPressed: () => Clipboard.setData(
                   ClipboardData(
                     text:
-                        "${lang == 0 ? '${reply.explanation}\n' : ''}“${reply.quote}”\n${strings.sourceLabel(passage)} · ${passage.link(lang)}",
+                        "${lang == 0 ? '${reply.explanation}\n' : ''}“${reply.quote}”\n${strings.sourceLabel(passage)}"
+                        "${passage.quran ? ' · ${passage.quranLink}' : ''}",
                   ),
                 ),
                 icon: const Icon(Icons.copy_rounded, size: 19),
@@ -738,6 +749,9 @@ class _HomeState extends State<Home> {
     return Daily(
       key: dailyKey,
       voicePath: () => busy ? null : speechPath,
+      tasbeehModel: Platform.isAndroid && widget.download
+          ? _tasbeehModel
+          : null,
       ask: focusPassage,
       lang: lang,
       language: widget.language,

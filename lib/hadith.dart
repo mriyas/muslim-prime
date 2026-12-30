@@ -15,15 +15,9 @@ final hadithTitleStyle = titleStyle.copyWith(
 );
 
 class HadithLibrary extends StatefulWidget {
-  const HadithLibrary({
-    super.key,
-    required this.language,
-    required this.external,
-    this.study,
-  });
+  const HadithLibrary({super.key, required this.language, this.study});
 
   final AppLanguage language;
-  final ValueChanged<Uri> external;
   final VoidCallback? study;
 
   @override
@@ -43,11 +37,7 @@ class _HadithLibraryState extends State<HadithLibrary> {
       if (!snapshot.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      return HadithBrowser(
-        catalog: snapshot.requireData,
-        external: widget.external,
-        study: widget.study,
-      );
+      return HadithBrowser(catalog: snapshot.requireData, study: widget.study);
     },
   );
 }
@@ -56,13 +46,13 @@ class HadithBrowser extends StatefulWidget {
   const HadithBrowser({
     super.key,
     required this.catalog,
-    required this.external,
     this.study,
     this.topic,
+    this.allReports = false,
   });
 
   final HadithCatalog catalog;
-  final ValueChanged<Uri> external;
+  final bool allReports;
   final VoidCallback? study;
   final HadithTopic? topic;
 
@@ -80,17 +70,16 @@ class _HadithBrowserState extends State<HadithBrowser> {
   List<HadithTopic> matches = [];
   String query = '';
   bool reportsOnly = false;
+  bool get directory => widget.topic == null && !widget.allReports;
 
   List<HadithReport> _reports(String value) =>
-      widget.topic == null && value.isEmpty
-      ? []
-      : catalog.search(value, widget.topic);
+      directory && value.isEmpty ? [] : catalog.search(value, widget.topic);
 
   void filter(String value) {
     if (scroll.hasClients) scroll.jumpTo(0);
     setState(() {
       query = value.trim();
-      matches = widget.topic == null && query.isNotEmpty
+      matches = directory && query.isNotEmpty
           ? catalog.searchTopics(query)
           : [];
       results = _reports(query);
@@ -126,24 +115,30 @@ class _HadithBrowserState extends State<HadithBrowser> {
 
   void openTopic(HadithTopic topic) => open(
     language.strings.hadithProphet,
-    HadithBrowser(catalog: catalog, external: widget.external, topic: topic),
+    HadithBrowser(catalog: catalog, topic: topic),
   );
 
-  Widget topicTile(HadithTopic topic) => Card(
+  Widget topicTile(HadithTopic topic) =>
+      libraryTile(topic.title, topic.ids.length, () => openTopic(topic));
+
+  Widget libraryTile(
+    String title,
+    int count,
+    VoidCallback onTap, {
+    Widget? leading,
+  }) => Card(
     margin: const EdgeInsets.only(bottom: 8),
     elevation: 0,
     color: Colors.white,
     clipBehavior: Clip.antiAlias,
     child: ListTile(
-      onTap: () => openTopic(topic),
-      title: Text(
-        topic.title,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
+      leading: leading,
+      onTap: onTap,
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${topic.ids.length}', style: const TextStyle(color: muted)),
+          Text('$count', style: const TextStyle(color: muted)),
           const Icon(Icons.chevron_right),
         ],
       ),
@@ -323,7 +318,6 @@ class _HadithBrowserState extends State<HadithBrowser> {
     key: ValueKey((query, report.id)),
     report: report,
     language: language,
-    external: widget.external,
     expanded: expandedReports[report.id] ?? expanded,
     onExpansionChanged: (value) => expandedReports[report.id] = value,
   );
@@ -332,11 +326,21 @@ class _HadithBrowserState extends State<HadithBrowser> {
   Widget build(BuildContext context) {
     final topic = widget.topic;
     final strings = language.strings;
-    final browsing = query.isEmpty && topic == null;
+    final browsing = query.isEmpty && directory;
     final mixed = matches.isNotEmpty && results.isNotEmpty;
     final header = <Widget>[
       if (browsing) ...[
         daily(),
+        const SizedBox(height: 12),
+        libraryTile(
+          strings.hadithAll,
+          catalog.reports.length,
+          () => open(
+            strings.hadithAll,
+            HadithBrowser(catalog: catalog, allReports: true),
+          ),
+          leading: const Icon(Icons.library_books_outlined, color: pine),
+        ),
         heading(strings.hadithPopular, catalog.popular.length),
         popularTopics(),
         heading(strings.hadithTopics, catalog.topics.length),
@@ -360,18 +364,6 @@ class _HadithBrowserState extends State<HadithBrowser> {
             children: [for (final child in topic.children) topicTile(child)],
           ),
       ],
-      if (browsing || topic?.slug != null || query.isNotEmpty)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: () =>
-                widget.external(catalog.assabile(topic: topic, query: query)),
-            icon: const Icon(Icons.open_in_new, size: 17),
-            label: Text(
-              query.isEmpty ? strings.hadithMore : strings.hadithSearchOnline,
-            ),
-          ),
-        ),
       if (mixed)
         Wrap(
           spacing: 8,
@@ -409,7 +401,7 @@ class _HadithBrowserState extends State<HadithBrowser> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               fillColor: Colors.white,
-              hintText: topic == null ? strings.hadithSearch : strings.search,
+              hintText: directory ? strings.hadithSearch : strings.search,
               hintMaxLines: 2,
               prefixIcon: const Icon(Icons.search),
               suffixIcon: search.text.isEmpty

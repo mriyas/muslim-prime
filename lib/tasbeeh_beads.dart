@@ -1,11 +1,17 @@
 part of 'daily.dart';
 
 class _BeadCounter extends StatelessWidget {
-  const _BeadCounter(this.counter, this.size, this.tap);
+  const _BeadCounter(
+    this.counter,
+    this.size,
+    this.tap, {
+    required this.listening,
+  });
 
   final Tasbeeh counter;
   final double size;
   final VoidCallback tap;
+  final bool listening;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +31,11 @@ class _BeadCounter extends StatelessWidget {
     final lapSize = goal == 0 ? 33 : math.min(100, goal);
     final offset = current == 0 ? 0 : (current - 1) ~/ lapSize * lapSize;
     final beads = goal == 0 ? lapSize : math.min(lapSize, goal - offset);
-    final prompt = done ? s.tasAgain : s.devotionsTapToCount;
+    final prompt = done
+        ? s.tasAgain
+        : listening
+        ? s.stop
+        : s.devotionsTapToCount;
     return Semantics(
       button: true,
       label: prompt,
@@ -147,8 +157,10 @@ class _BeadCounter extends StatelessWidget {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
-                                      Icons.touch_app_outlined,
+                                    Icon(
+                                      listening
+                                          ? Icons.stop_circle_outlined
+                                          : Icons.touch_app_outlined,
                                       size: 18,
                                       color: gold,
                                     ),

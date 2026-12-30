@@ -50,6 +50,11 @@ void main() {
         'lang': 'ml',
       });
       expect(run, isNotNull);
+      final tasbeeh = await speech.invokeMethod<String>('transcribeTasbeeh', {
+        'path': offline,
+        'pcm': Uint8List(32000),
+      });
+      expect(tasbeeh, isNotNull);
       debugPrint('Whisper inference ran');
       debugPrint(
         (await corpus.db.rawQuery(

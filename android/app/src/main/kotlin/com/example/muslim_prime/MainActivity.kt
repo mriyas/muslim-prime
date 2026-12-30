@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 import kotlin.math.abs
@@ -104,6 +105,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/stories").setMethodCallHandler(stories)
         io.flutter.plugin.common.EventChannel(engine.dartExecutor.binaryMessenger,
             "prime/compass").setStreamHandler(Compass(this))
+        EventChannel(engine.dartExecutor.binaryMessenger, "prime/tasbeehMic")
+            .setStreamHandler(TasbeehMic())
         MethodChannel(engine.dartExecutor.binaryMessenger, "prime/daily").setMethodCallHandler { call, result ->
             when (call.method) {
                 "mapsIdentity" -> result.success(mapsIdentity())
@@ -248,12 +251,35 @@ class MainActivity : FlutterActivity() {
                 "permission" -> {
                     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                         result.success(true)
+                    } else if (permission != null) {
+                        result.success(false)
                     } else {
                         permission = result
                         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 904)
                     }
                 }
                 "stop" -> { listening = false; stopAudio(); result.success(null) }
+                "transcribeTasbeeh" -> {
+                    val bytes = call.argument<ByteArray>("pcm")
+                    val path = call.argument<String>("path")
+                    if (path == null || bytes == null || bytes.size !in 2..800000 || bytes.size % 2 != 0) {
+                        result.error("voice", "Invalid speech segment", null)
+                        return@setMethodCallHandler
+                    }
+                    // Capture continues on worker while the previous phrase is decoded.
+                    phoneWorker.execute {
+                        try {
+                            val pcm = ShortArray(bytes.size / 2)
+                            java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                                .asShortBuffer().get(pcm)
+                            System.loadLibrary("prime")
+                            val decoded = checkNotNull(transcribe(path, "ar", pcm))
+                            runOnUiThread { result.success(String(decoded, Charsets.UTF_8).trim()) }
+                        } catch (_: Throwable) {
+                            runOnUiThread { result.error("voice", "Transcription failed", null) }
+                        }
+                    }
+                }
                 "listen", "check" -> {
                     stopAudio()
                     val file = call.argument<String>("path")!!
@@ -339,18 +365,79 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // The stream owns only its recording. Dropping a late cancellation or
+    // callback must never interrupt a subsequent reader or tasbeeh session.
+    private inner class TasbeehMic : EventChannel.StreamHandler {
+        private var active: Int? = null
+
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+            if (listening || isFinishing || isDestroyed ||
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                events.error("mic", "Microphone unavailable", null)
+                return
+            }
+            stopAudio()
+            val id = ++recordingId
+            active = id
+            listening = true
+            worker.execute {
+                try {
+                    if (!listening || recordingId != id) return@execute
+                    capture(id, emit = { bytes ->
+                        runOnUiThread {
+                            if (active == id && recordingId == id && listening) events.success(bytes)
+                        }
+                    })
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        if (active == id) events.error("mic", "Recording failed", null)
+                    }
+                } finally {
+                    runOnUiThread {
+                        if (recordingId == id) listening = false
+                        if (active == id) {
+                            active = null
+                            events.endOfStream()
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun onCancel(arguments: Any?) {
+            if (active == recordingId) listening = false
+            active = null
+        }
+    }
+
     @Suppress("MissingPermission")
-    private fun capture(id: Int? = null, continuous: Boolean = false, repeat: Boolean = false): ShortArray {
+    private fun capture(
+        id: Int? = null,
+        continuous: Boolean = false,
+        repeat: Boolean = false,
+        emit: ((ByteArray) -> Unit)? = null
+    ): ShortArray {
         val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,
             AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(min,8192))
-        val pcm = ShortArray(if (continuous) 38400 else 16000*25)
-        val block = ShortArray(1600)
+        val pcm = ShortArray(if (emit != null) 0 else if (continuous) 38400 else 16000*25)
+        val block = ShortArray(if (emit != null) 800 else 1600)
         var count = 0
         var lastVoice = 0
         try {
             mic.startRecording()
-            while (listening && (id == null || id == recordingId) && (continuous || count < pcm.size)) {
+            if (emit != null && mic.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                error("Microphone unavailable")
+            }
+            while (listening && (id == null || id == recordingId) && (emit != null || continuous || count < pcm.size)) {
+                if (emit != null) {
+                    val n = mic.read(block, 0, block.size)
+                    if (n <= 0) error("Recording failed")
+                    val frame = java.nio.ByteBuffer.allocate(n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    frame.asShortBuffer().put(block, 0, n)
+                    emit(frame.array())
+                    continue
+                }
                 if (continuous) {
                     val n = mic.read(block, 0, block.size)
                     if (n <= 0) error("Recording failed")
@@ -388,7 +475,7 @@ class MainActivity : FlutterActivity() {
             }
             mic.stop()
         } finally { mic.release() }
-        if (continuous || (repeat && lastVoice==0)) return ShortArray(0)
+        if (emit != null || continuous || (repeat && lastVoice==0)) return ShortArray(0)
         if (lastVoice == 0 || count < 5000) error("No speech")
         return pcm.copyOf(count)
     }

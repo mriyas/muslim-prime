@@ -214,8 +214,11 @@ extension _Devotions on _DailyState {
   Future<void> openCounter() async {
     final store = prefs ?? await SharedPreferences.getInstance();
     if (!mounted) return;
-    await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => TasbeehScreen(store)));
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TasbeehScreen(store, voiceModel: widget.tasbeehModel),
+      ),
+    );
     widget.stop();
   }
 }

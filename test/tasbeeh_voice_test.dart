@@ -1,0 +1,425 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:muslim_prime/daily.dart';
+import 'package:muslim_prime/l10n/generated/app_localizations.dart';
+import 'package:muslim_prime/tasbeeh.dart';
+import 'package:muslim_prime/tasbeeh_audio.dart';
+import 'package:muslim_prime/tasbeeh_voice.dart';
+import 'package:muslim_prime/voice.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// A deterministic, non-silent test signal whose spectrum changes within
+// each 400 ms cycle. The mock recognizer supplies the phrase separately.
+Uint8List continuousInput(int repetitions) {
+  final pcm = Int16List(6400 * repetitions);
+  final random = math.Random(913);
+  for (int i = 0; i < pcm.length; i++) {
+    final t = (i % 6400) / 16000;
+    final angle = 2 * math.pi * (275 * t + 2500 * t * t);
+    pcm[i] = (2300 * math.sin(angle) + 60 * random.nextDouble()).round();
+  }
+  return pcm.buffer.asUint8List();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late SharedPreferences prefs;
+  late Tasbeeh counter;
+  late DhikrMatcher matcher;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+    counter = Tasbeeh(prefs);
+    matcher = DhikrMatcher();
+  });
+
+  int say(String text, {int max = 10, bool continuation = true}) =>
+      matcher.accept(
+        counter,
+        text,
+        count: counter.increment,
+        maxMatches: max,
+        continuation: continuation,
+      );
+
+  test(
+    'matches every built-in Arabic phrase including vowels and punctuation',
+    () {
+      for (final d in Dhikr.values) {
+        counter.selected = d.name;
+        expect(say('${d.arabic}، ${d.arabic}.'), 2, reason: d.name);
+        expect(counter.count, 2);
+      }
+    },
+  );
+
+  test('counts only complete phrases, continues adjacent segments and rejects long gaps', () {
+    expect(say('الله أكبر الحمد لله سبحانك الله'), 0);
+    expect(say('سبحان'), 0);
+    expect(say('الله', continuation: false), 0);
+    expect(say('سبحان'), 0);
+    expect(say('الله! وسبحانالله'), 2);
+    expect(say('سبحان الله سبحان الله', max: 1), 1);
+    expect(counter.dailyProgress, 3);
+  });
+
+  test('re-checks guided target within a clip, stops at completion', () {
+    counter.selected = TasbeehSequence.salah10.name;
+    for (var i = 0; i < 9; i++) {
+      counter.increment();
+    }
+    expect(say('سبحان الله، سبحان الله، الحمد لله'), 2);
+    expect(counter.phrase, Dhikr.hamd);
+    expect(counter.progress, 1);
+    for (var i = 0; i < 18; i++) {
+      counter.increment();
+    }
+    expect(say('الله اكبر الله أكبر'), 1);
+    expect(counter.finished, isTrue);
+    expect(counter.count, 30);
+  });
+
+  test('personal Arabic phrases and free count use whole phrases', () {
+    counter.selected = Tasbeeh.free;
+    expect(say(Dhikr.beloved.arabic), 1);
+    expect(say('سبحان الله الحمد لله الله أكبر'), 3);
+    expect(say('SubhanAllah, Alhamdulillah, Allahu Akbar'), 3);
+    counter.addPhrase('يا رحيم', 20);
+    expect(say('يا رحيم يا كريم'), 1);
+    counter.addPhrase('My own phrase', 10);
+    expect(DhikrMatcher.supports(counter), isFalse);
+    expect(say('سبحان الله'), 0);
+  });
+
+  test('an unclear final word is offered once, never automatically added', () {
+    counter.selected = Dhikr.takbir.name;
+    expect(say('الله أخبر'), 0);
+    expect(matcher.pending, 1);
+    matcher.review(false);
+    expect(matcher.pending, 0);
+    expect(say('الحمد لله'), 0);
+    expect(matcher.pending, 0);
+  });
+
+  test('a short unpatterned clip cannot double count a looping transcript', () {
+    final audio = TasbeehAudio();
+    audio.add(continuousInput(1), long: false).toList();
+    final clip = audio.finish(long: false)!;
+    expect(say('سبحان الله سبحان الله', max: clip.maxMatches), 1);
+  });
+
+  test('handles joined words at the boundary and preserves an unfinished phrase at the cap', () {
+    expect(say('سبحاناللهسبحاناللهسبحان الله'), 3);
+    expect(say('سبحان الله سبحان', max: 1), 1);
+    expect(say('الله'), 1);
+    expect(say('سبحانك الله'), 0);
+  });
+
+  test(
+    '33 consecutive cycles are disjoint even with irregular microphone frames',
+    () {
+      final audio = TasbeehAudio();
+      final signal = continuousInput(33);
+      final clips = <TasbeehClip>[];
+      for (int i = 0; i < signal.length; i += 1418) {
+        clips.addAll(
+          audio.add(
+            Uint8List.sublistView(signal, i, math.min(i + 1418, signal.length)),
+            long: false,
+          ),
+        );
+      }
+      expect(clips, isNotEmpty, reason: 'counting must start before any pause');
+      final last = audio.finish(long: false);
+      if (last != null) clips.add(last);
+      expect(audio.finish(long: false), isNull);
+      int previous = 0;
+      for (final clip in clips) {
+        expect(clip.start, previous);
+        previous = clip.end;
+        matcher.accept(
+          counter,
+          'سبحان الله',
+          count: counter.increment,
+          maxMatches: clip.maxMatches,
+          pattern: clip.pattern,
+        );
+      }
+      expect(previous, 13200);
+      expect(counter.count, 33);
+      expect(counter.phrase, Dhikr.hamd);
+    },
+  );
+
+  test('rejects a different dhikr, confirms a pending run once and ignores repeated transcript tokens', () {
+    final audio = TasbeehAudio();
+    audio.add(continuousInput(4), long: false).toList();
+    final clip = audio.finish(long: false)!;
+    int hear(String text) => matcher.accept(
+      counter,
+      text,
+      count: counter.increment,
+      maxMatches: clip.maxMatches,
+      pattern: clip.pattern,
+    );
+    expect(hear('الله أكبر'), 0);
+    expect(matcher.pending, 0);
+    expect(hear(''), 0);
+    expect(matcher.pending, 4);
+    expect(hear('سبحان الله'), 8);
+    expect(matcher.pending, 0);
+    expect(hear(List.filled(15, 'سبحان الله').join(' ')), 4);
+    expect(hear(''), 4);
+    expect(counter.count, 16);
+    expect(hear('الحمد لله'), 0);
+    expect(hear(''), 0);
+  });
+
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final silence = Uint8List(1600);
+  final voiced = (Int16List(800)..fillRange(0, 800, 1200)).buffer.asUint8List();
+  const voice = Key('tasbeeh.voice');
+  const manual = Key('tasbeeh.manual');
+  const tap = Key('tasbeeh.tap');
+  late MockStreamHandlerEventSink mic;
+  int starts = 0, stops = 0, decodes = 0;
+
+  Future<void> show(
+    WidgetTester t, {
+    Locale? locale,
+    bool permission = true,
+    String? model = 'model',
+    Future<String> Function()? decode,
+  }) async {
+    starts = stops = decodes = 0;
+    messenger.setMockStreamHandler(
+      TasbeehVoice.microphone,
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          starts++;
+          mic = sink;
+          sink.success(silence);
+        },
+        onCancel: (_) => stops++,
+      ),
+    );
+    messenger.setMockMethodCallHandler(speech, (call) async {
+      if (call.method == 'permission') return permission;
+      expect(call.method, 'transcribeTasbeeh');
+      expect(call.arguments['path'], model);
+      expect(call.arguments['pcm'], isA<Uint8List>());
+      decodes++;
+      return decode == null ? 'سبحان الله' : await decode();
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: TasbeehScreen(prefs, voiceModel: () async => model),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(starts, 0);
+  }
+
+  Future<void> press(WidgetTester t, Key key) async {
+    await t.tap(find.byKey(key));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> clip(WidgetTester t, {int frames = 16}) async {
+    for (var i = 0; i < frames; i++) {
+      mic.success(voiced);
+    }
+    for (var i = 0; i < 10; i++) {
+      mic.success(silence);
+    }
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'manual and hands-free share saved totals, silence and short noises are ignored',
+    (t) async {
+      await show(t);
+      await press(t, tap);
+      expect(Tasbeeh(prefs).count, 1);
+      await press(t, voice);
+      expect(starts, 1);
+      await clip(t, frames: 0);
+      await clip(t, frames: 2);
+      expect(decodes, 0);
+      await clip(t);
+      await clip(t);
+      expect(Tasbeeh(prefs).count, 3);
+      expect(find.text('Stop listening'), findsOneWidget);
+      await press(t, manual);
+      expect(stops, 1);
+      await press(t, tap);
+      expect(Tasbeeh(prefs).dailyProgress, 4);
+    },
+  );
+
+  testWidgets(
+    'keeps recording during recognition and ignores stale results after stopping',
+    (t) async {
+      final first = Completer<String>(), second = Completer<String>();
+      await show(t, decode: () => decodes == 1 ? first.future : second.future);
+      await press(t, voice);
+      await clip(t);
+      await clip(t);
+      expect(decodes, 1);
+      first.complete('سبحان الله');
+      await t.pumpAndSettle();
+      expect(decodes, 2);
+      expect(Tasbeeh(prefs).count, 1);
+      await press(t, manual);
+      second.complete('سبحان الله');
+      await t.pumpAndSettle();
+      expect(Tasbeeh(prefs).count, 1);
+      expect(stops, 1);
+    },
+  );
+
+  testWidgets('permission denial and unavailable model leave tapping usable', (
+    t,
+  ) async {
+    await show(t, permission: false);
+    await press(t, voice);
+    expect(find.text('Microphone permission needed'), findsOneWidget);
+    await press(t, tap);
+    await show(t, model: null);
+    await press(t, voice);
+    expect(starts, 0);
+    await press(t, tap);
+    expect(Tasbeeh(prefs).count, 2);
+  });
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('narrow display switches both ways in $locale', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(320, 640);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await show(t, locale: locale);
+      await press(t, voice);
+      await clip(t);
+      expect(Tasbeeh(prefs).count, 1);
+      await press(t, manual);
+      expect(stops, 1);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('wrong phrase is ignored and backgrounding closes recording', (
+    t,
+  ) async {
+    await show(t, decode: () async => 'الله أكبر');
+    await press(t, voice);
+    await clip(t);
+    expect(Tasbeeh(prefs).count, 0);
+    expect(find.textContaining('No match yet'), findsOneWidget);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await t.pumpAndSettle();
+    expect(stops, 1);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(starts, 1);
+    await press(t, tap);
+    expect(Tasbeeh(prefs).count, 1);
+  });
+
+  testWidgets(
+    'stopping by ring and changing dhikr both release the microphone',
+    (t) async {
+      await show(t);
+      await press(t, voice);
+      await press(t, tap);
+      expect(stops, 1);
+      expect(Tasbeeh(prefs).count, 0);
+      await press(t, voice);
+      await press(t, const ValueKey('tasbeeh.choice.subhan'));
+      expect(stops, 2);
+      expect(Tasbeeh(prefs).selected, Dhikr.subhan.name);
+      await press(t, tap);
+      expect(Tasbeeh(prefs).count, 1);
+    },
+  );
+
+  testWidgets('an interrupted microphone returns to manual counting', (
+    t,
+  ) async {
+    await show(t);
+    await press(t, voice);
+    mic.error(code: 'mic', message: 'Recording failed');
+    await t.pumpAndSettle();
+    expect(stops, 1);
+    expect(find.text('Voice count'), findsOneWidget);
+    await press(t, tap);
+    expect(Tasbeeh(prefs).count, 1);
+  });
+
+  testWidgets(
+    'Stop drains a run without waiting for a pause and saves each repetition once',
+    (t) async {
+      final response = Completer<String>();
+      await show(t, decode: () => response.future);
+      await press(t, voice);
+      mic.success(continuousInput(4));
+      await t.pump();
+      expect(decodes, 0);
+      await press(t, voice);
+      expect(stops, 1);
+      expect(decodes, 1);
+      expect(find.textContaining('Checking the last'), findsOneWidget);
+      response.complete('سبحان الله');
+      await t.pumpAndSettle();
+      expect(Tasbeeh(prefs).count, 4);
+      expect(Tasbeeh(prefs).dailyProgress, 4);
+      expect(find.text('Voice count'), findsOneWidget);
+      await press(t, tap);
+      expect(Tasbeeh(prefs).count, 5);
+    },
+  );
+
+  testWidgets(
+    'unidentified repetitions require confirmation and cannot be applied twice',
+    (t) async {
+      await show(t, decode: () async => '');
+      await press(t, voice);
+      mic.success(continuousInput(4));
+      await t.pump();
+      await press(t, voice);
+      expect(Tasbeeh(prefs).count, 0);
+      expect(find.text('Unverified · Add 4?'), findsOneWidget);
+      const confirm = Key('tasbeeh.confirm');
+      await press(t, confirm);
+      expect(Tasbeeh(prefs).count, 4);
+      expect(find.byKey(confirm), findsNothing);
+    },
+  );
+
+  testWidgets('final guided count automatically releases microphone', (
+    t,
+  ) async {
+    counter.selected = TasbeehSequence.salah10.name;
+    for (var i = 0; i < 29; i++) {
+      counter.increment();
+    }
+    await counter.save();
+    await show(t, decode: () async => 'الله أكبر الله أكبر');
+    await press(t, voice);
+    await clip(t);
+    expect(Tasbeeh(prefs).finished, isTrue);
+    expect(Tasbeeh(prefs).count, 30);
+    expect(stops, 1);
+    expect(find.byKey(voice), findsNothing);
+  });
+}

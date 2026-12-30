@@ -1,8 +1,9 @@
 part of 'daily.dart';
 
 class TasbeehScreen extends StatefulWidget {
-  const TasbeehScreen(this.preferences, {super.key});
+  const TasbeehScreen(this.preferences, {super.key, this.voiceModel});
   final SharedPreferences preferences;
+  final Future<String?> Function()? voiceModel;
 
   @override
   State<TasbeehScreen> createState() => _TasbeehScreenState();
@@ -12,6 +13,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
   late final counter = Tasbeeh(widget.preferences);
   AppLocalizations get s => AppLocalizations.of(context)!;
   final shortcuts = ScrollController();
+  TasbeehVoice? voice;
+  int awaitingReview = 0;
+  final level = ValueNotifier<double>(0);
   bool focus = false, saveFailed = false;
   late final AppLifecycleListener lifecycle;
   Timer? midnight;
@@ -20,7 +24,16 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
   void initState() {
     super.initState();
     scheduleDay();
-    lifecycle = AppLifecycleListener(onResume: () => setState(scheduleDay));
+    lifecycle = AppLifecycleListener(
+      onResume: () => setState(scheduleDay),
+      onInactive: () {
+        // The Android permission dialog itself can make the app inactive.
+        if (voice?.status != VoiceStatus.permission) stopVoice();
+      },
+      onHide: stopVoice,
+      onPause: stopVoice,
+      onDetach: stopVoice,
+    );
   }
 
   void scheduleDay() {
@@ -36,7 +49,9 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
 
   @override
   void dispose() {
-    if (focus) keepAwake(false);
+    voice?.stop();
+    if (focus || voice != null) keepAwake(false);
+    level.dispose();
     lifecycle.dispose();
     midnight?.cancel();
     shortcuts.dispose();
@@ -45,7 +60,57 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
 
   void toggleFocus() {
     setState(() => focus = !focus);
+    keepAwake(focus || voice != null);
+  }
+
+  void stopVoice() {
+    if (awaitingReview != 0) setState(() => awaitingReview = 0);
+    final session = voice;
+    if (session == null) return;
+    session.stop();
+    setState(() => voice = null);
+    level.value = 0;
     keepAwake(focus);
+  }
+
+  void startVoice() {
+    final model = widget.voiceModel;
+    if (voice != null || model == null || counter.finished) return;
+    if (!DhikrMatcher.supports(counter)) {
+      notice(s.tasVoiceArabic);
+      return;
+    }
+    final session = TasbeehVoice(
+      counter,
+      onCounts: saveCounts,
+      onFinished: () {
+        final pending = voice?.pending ?? 0;
+        stopVoice();
+        if (pending > 0) setState(() => awaitingReview = pending);
+      },
+      onStatus: (_) => setState(() {}),
+      onLevel: (value) => level.value = value,
+      onFailure: (failure) {
+        stopVoice();
+        notice(switch (failure) {
+          VoiceFailure.model => s.tasVoiceUnavailable,
+          VoiceFailure.permission => s.mainMicrophonePermissionNeeded,
+          VoiceFailure.microphone => s.studyCheckMicrophoneAccessAndTryAgain,
+        });
+      },
+    );
+    setState(() {
+      awaitingReview = 0;
+      voice = session;
+    });
+    keepAwake(true);
+    unawaited(session.start(model));
+  }
+
+  void notice(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void change(VoidCallback action) {
@@ -64,27 +129,49 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
   }
 
   void count() {
+    if (voice == null) increment(1);
+  }
+
+  void increment(int times) {
     if (counter.finished) return;
     final wasBelow = counter.dailyProgress < counter.dailyGoal;
-    change(() {
-      final boundary = counter.increment();
-      if (counter.sound) SystemSound.play(SystemSoundType.click);
-      if (counter.vibration) {
-        if (boundary ||
-            wasBelow && counter.dailyProgress == counter.dailyGoal) {
-          HapticFeedback.heavyImpact();
-        } else {
-          HapticFeedback.selectionClick();
-        }
+    final phrase = counter.phrase;
+    bool boundary = false;
+    for (
+      int i = 0;
+      i < times && !counter.finished && counter.phrase == phrase;
+      i++
+    ) {
+      if (counter.increment()) boundary = true;
+    }
+    awaitingReview = 0;
+    saveCounts(
+      boundary || wasBelow && counter.dailyProgress >= counter.dailyGoal,
+    );
+  }
+
+  // A batch of several recitations gets one save, one click and one haptic.
+  void saveCounts(bool boundary) {
+    setState(() {});
+    unawaited(persist());
+    if (counter.sound) SystemSound.play(SystemSoundType.click);
+    if (counter.vibration) {
+      if (boundary) {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.selectionClick();
       }
-    });
+    }
+    if (counter.finished) stopVoice();
   }
 
   void undo() {
+    stopVoice();
     if (counter.count > 0) change(counter.undo);
   }
 
   void select(String id) {
+    stopVoice();
     change(() => counter.selected = id);
     if (shortcuts.hasClients) shortcuts.jumpTo(0);
   }
@@ -111,6 +198,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
     return PopScope(
       canPop: !focus,
       onPopInvokedWithResult: (popped, _) {
+        if (popped) stopVoice();
         if (!popped && focus) toggleFocus();
       },
       child: CallbackShortcuts(
@@ -168,17 +256,20 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
               child: GestureDetector(
                 excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
-                onTap: focus ? count : null,
+                onTap: focus && voice == null ? count : null,
                 child: LayoutBuilder(
                   builder: (context, box) {
                     final compact = box.maxHeight < 670;
                     final width = math.min(box.maxWidth, 540.0);
                     final diameter = math.min(
                       width - 40,
-                      (box.maxHeight * (focus ? .51 : .39)).clamp(
-                        232.0,
-                        focus ? 400.0 : 328.0,
-                      ),
+                      (box.maxHeight *
+                              (focus
+                                  ? .51
+                                  : widget.voiceModel == null
+                                  ? .39
+                                  : .36))
+                          .clamp(232.0, focus ? 400.0 : 328.0),
                     );
                     final spacing = SizedBox(height: compact ? 8 : 15);
                     return SingleChildScrollView(
@@ -215,6 +306,8 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                                     ),
                                   ],
                                 ),
+                              if (widget.voiceModel != null && !c.finished)
+                                voiceControls(),
                               SizedBox(height: compact ? 6 : 12),
                               recitation(),
                               spacing,
@@ -222,7 +315,12 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
                                 child: _BeadCounter(
                                   c,
                                   diameter,
-                                  c.finished ? () => change(c.reset) : count,
+                                  c.finished
+                                      ? () => change(c.reset)
+                                      : voice == null
+                                      ? count
+                                      : voice!.finish,
+                                  listening: voice != null,
                                 ),
                               ),
                               if (saveFailed)
@@ -251,6 +349,152 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget voiceControls() {
+    final status = voice?.status;
+    final active = status != null;
+    final pending = voice?.pending ?? awaitingReview;
+    final offered = counter.sequence == null
+        ? pending
+        : math.min(pending, counter.goal - counter.progress);
+    Widget mode(bool mic, String text, IconData icon) {
+      final selected = mic == active;
+      final foreground = selected ? Colors.white : pine;
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          child: TextButton.icon(
+            key: Key(mic ? 'tasbeeh.voice' : 'tasbeeh.manual'),
+            onPressed: !mic
+                ? stopVoice
+                : active
+                ? voice!.finish
+                : startVoice,
+            icon: Icon(icon, size: 19, color: selected ? gold : pine),
+            label: Text(text, textAlign: TextAlign.center),
+            style: TextButton.styleFrom(
+              backgroundColor: selected ? pine : Colors.transparent,
+              foregroundColor: foreground,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              minimumSize: const Size(0, 42),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: const Color(0xffe4ede6),
+            borderRadius: BorderRadius.circular(27),
+          ),
+          child: Row(
+            children: [
+              mode(false, s.tasManual, Icons.touch_app_outlined),
+              mode(
+                true,
+                active ? s.quranStopListening : s.tasVoice,
+                active ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
+              ),
+            ],
+          ),
+        ),
+        if (offered > 0)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: TextButton.icon(
+                  key: const Key('tasbeeh.confirm'),
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: Text(
+                    s.tasVoiceConfirm(offered),
+                    textAlign: TextAlign.center,
+                  ),
+                  onPressed: () {
+                    // Only accept the number actually displayed to the user.
+                    if (pending != (voice?.pending ?? awaitingReview)) return;
+                    voice?.review(true);
+                    increment(offered);
+                  },
+                ),
+              ),
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => setState(() {
+                  voice?.review(false);
+                  awaitingReview = 0;
+                }),
+              ),
+            ],
+          ),
+        if (active && offered == 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  height: 22,
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: level,
+                    builder: (_, amplitude, _) => Row(
+                      children: [
+                        for (final factor in [.4, .8, 1, .65, .4])
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 85),
+                            width: 3,
+                            height: 4 + factor * (3 + 15 * amplitude),
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            decoration: BoxDecoration(
+                              color: pine,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  // Keep the beads steady even if one message wraps.
+                  child: IndexedStack(
+                    index: status.index,
+                    alignment: Alignment.center,
+                    children: [
+                      for (final state in VoiceStatus.values)
+                        Text(
+                          switch (state) {
+                            VoiceStatus.preparing => s.tasVoicePreparing,
+                            VoiceStatus.permission =>
+                              s.coachWaitingForMicrophone,
+                            VoiceStatus.listening => s.tasVoiceListening,
+                            VoiceStatus.decoding => s.tasVoiceMatching,
+                            VoiceStatus.missed => s.tasVoiceMissed,
+                            VoiceStatus.finishing => s.tasVoiceFinishing,
+                          },
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: pine,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 
@@ -540,6 +784,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> {
           onPressed: c.count == 0
               ? null
               : () async {
+                  stopVoice();
                   if (await confirm(s.tasReset, s.devotionsReset) && mounted) {
                     change(c.reset);
                   }

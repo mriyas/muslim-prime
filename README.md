@@ -88,7 +88,16 @@ On **Today**, tap **Set location** and choose a one-time location fix or enter l
 
 ## Tasbeeh
 
-Open **Today → Tasbeeh**. Say the displayed phrase and tap anywhere on the bead ring once. Green beads show completed repetitions and gold marks the next one. The counter works offline without microphone access or an account. Each phrase and sequence resumes independently. Counts from earlier versions remain in **Free count** with their original target.
+Open **Today → Tasbeeh**. In **Manual**, say the displayed phrase and tap anywhere on the bead ring once. Manual counting works offline without microphone access or an account. Green beads show completed repetitions and gold marks the next one. Each phrase and sequence resumes independently. Counts from earlier versions remain in **Free count** with their original target.
+
+On Android, choose **Voice count** and allow microphone access. Repeat the displayed Arabic phrase continuously at a comfortable pace. Short repetitions can run together. The number may advance by several beads at once as each group is checked. The existing speech model (about 32 MB, downloaded once) runs on the device. Audio and transcripts stay in memory during processing. Only progress and counter settings are saved.
+
+- The microphone stays on as the guided steps advance. **Free count** listens for the built-in phrases. Enter personal phrases in Arabic for voice matching.
+- For a repeating short phrase the counter compares the sound of successive repetitions with the recognized words. A later match can confirm earlier repetitions in the same run. If the words are unclear, **Unverified** lets you add the proposed group once or dismiss it with ×. Confirm only if the number and phrase are right.
+- Use **Stop listening** to turn off the microphone and finish checking the last group. **Manual** switches immediately and discards any unprocessed speech. Changing phrases, leaving the screen, backgrounding the app or completing a sequence also stops listening. The microphone stays off when you return.
+- Noise, accents, changes in speed and long phrases can affect recognition. Check the displayed count and use **Undo** or **Manual** to correct it.
+
+### Counter controls
 
 - **All** opens the sequences and 16 individual phrases. Use **+** to add up to 20 personal phrases. Tap the goal below the ring to choose a preset or type a number. Zero means no limit. Individual counters keep counting through successive rounds.
 - Guided sequences move to the next phrase automatically and stop at the end. Tap the highlighted step numbers to change sequences. **Undo** can step back to the previous phrase. **Reset** clears only the current position after confirmation. **Start again** starts a new sequence and keeps the completed one in the totals.
@@ -140,13 +149,15 @@ The offline library includes 3,582 reports and 493 topics from [HadeethEnc.com](
 
 The translation and explanation each use the selected edition when available, then English, then Arabic. Section labels identify the displayed language. Grades and attributions retain their publisher wording, including Arabic in some translated editions. The previous 3,213-report study reader is still available from **Ask AI** and from the bottom of the topic directory when the study database is ready.
 
-All 280 topics in [Assabile’s index](https://www.assabile.com/hadith/topics) have matching links for additional versions and collections. Counts on the cards refer to offline reports. Browsing and search stay on the device. **Search Assabile** opens the browser with the entered query. External Assabile pages use Arabic for the Arabic interface and English otherwise.
+Choose **All hadith** to browse all 3,582 bundled reports, including those without a topic. Topic browsing, reading, references and search work entirely on the device. Publisher credits are plain text. Copied hadith answers retain the report ID without adding a URL. [Assabile’s index](https://www.assabile.com/hadith/topics) supplies topic search aliases and the popular topic order during preparation. The full 78,263-record Assabile collection is outside this offline edition.
 
 To rebuild, place the [topic index](https://www.assabile.com/hadith/topics) in `.runtime/hadith/topics.html` and the eight publisher SQLite ZIPs in `.runtime/hadith/<code>.zip`. Run `python tool/hadith.py` with Python 3.11+ and `flutter test test/hadith_test.dart`. Review publisher updates, checksums and the app-supplied topic labels in `tool/hadith_labels.txt` before distribution. Follow the [publisher’s terms](https://hadeethenc.com/en/home) and report translation issues to HadeethEnc.com.
 
 ## 99 Names of Allah
 
 Open **Today → 99 Names of Allah**. Search by number, Arabic name, transliteration or meaning. Tap a name for its offline pronunciation. Choose a reciter to hear a complete ayah using a saved Quran download or an internet connection. Gold highlights mark the relevant Arabic words. **Related verses** highlights a phrase illustrating the meaning when the name itself is absent.
+
+Tap **Play All** to hear all 99 names offline in order. The list scrolls to keep the current name highlighted. Use **Pause** and **Resume** to continue from the same spot. Searching or opening a name pauses playback. Resuming clears the search and returns to the current name.
 
 The catalog follows [Assabile’s list](https://www.assabile.com/asma-ul-husna), beginning with Allah and placing As-Samad after Al-Wahid. It uses selected references from the name pages, additional matches for Allah from the bundled Quran, and separately selected passages for the 27 names without direct references. Meanings in English, Malayalam and Arabic and the related passages await scholarly review. Each verse row in `assets/names/catalog.json` starts with a one-based Quran ID followed by zero-based word positions in the unchanged Arabic text of `assets/study.gz`, including any opening basmalah in the word count.
 
@@ -224,7 +235,7 @@ Open Quran from Today or Ask AI. Search by surah, Arabic name, number or referen
 
 Open **Ask AI** for the study workspace including search, voice, language, filters, sources and the offline model controls. The Quran tab opens the reader and the Hadith tab opens the topic browser.
 
-Choose a language. Browse 114 chapters or 3,213 hadith reports. Type a reference such as 2:255, ٢:٢٥٥ or HadeethEnc 1751. Try “What does the Quran say about debt?”, “പലിശ” or “حديث الصدقة”. The examples submit the same search as typed or transcribed text. They contain no preset answers or references. Source buttons open external sites. Use the information button for edition details.
+Choose a language. Browse 114 chapters or 3,213 hadith reports. Type a reference such as 2:255, ٢:٢٥٥ or HadeethEnc 1751. Try “What does the Quran say about debt?”, “പലിശ” or “حديث الصدقة”. The examples submit the same search as typed or transcribed text. They contain no preset answers or references. Quran passages include an optional Quran.com link. Hadith reports show their source in the app. Use the information button for edition details.
 
 The first launch downloads a 23,203,878-byte English search model and vocabulary plus a 32,152,673-byte multilingual speech model. SHA-256 and lengths are checked before files enter the app cache. Once ready, the models work offline. Text search and reading also work without the downloads. Clearing app data removes cached files. The 12 MB compressed database expands to about 45 MB on first launch. Total installed storage exceeds 100 MB.
 

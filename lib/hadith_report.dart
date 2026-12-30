@@ -5,14 +5,12 @@ class _ReportCard extends StatelessWidget {
     super.key,
     required this.report,
     required this.language,
-    required this.external,
     required this.expanded,
     required this.onExpansionChanged,
   });
 
   final HadithReport report;
   final AppLanguage language;
-  final ValueChanged<Uri> external;
   final bool expanded;
   final ValueChanged<bool> onExpansionChanged;
 
@@ -208,10 +206,11 @@ class _ReportCard extends StatelessWidget {
               '${strings.hadithReferences} · العربية',
               text(original.reference, original),
             ),
-          TextButton.icon(
-            onPressed: () => external(report.source),
-            label: const Text('HadeethEnc.com'),
-            icon: const Icon(Icons.open_in_new, size: 16),
+          const Divider(height: 24),
+          const Text(
+            'HadeethEnc.com',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontWeight: FontWeight.w600),
           ),
           for (final edition in {original, reading, commentary})
             Text(

@@ -45,6 +45,7 @@ import 'recitation.dart' show khatamRead, Recitations, surah, ayah, reference;
 import 'sky.dart';
 import 'stickers.dart';
 import 'tasbeeh.dart';
+import 'tasbeeh_voice.dart';
 import 'verse_story.dart';
 import 'voice.dart' show speech;
 
@@ -123,6 +124,7 @@ class Daily extends StatefulWidget {
   }
 
   final String? Function()? voicePath;
+  final Future<String?> Function()? tasbeehModel;
   final Widget study;
   final int lang;
   final AppLanguage? language;
@@ -139,6 +141,7 @@ class Daily extends StatefulWidget {
     this.geocoder = const PrayerGeocoder(),
     this.ask,
     this.voicePath,
+    this.tasbeehModel,
     required this.study,
     required this.lang,
     this.language,
@@ -948,7 +951,6 @@ class _DailyState extends State<Daily> {
     strings.hadithProphet,
     (_) => HadithLibrary(
       language: selectedLanguage,
-      external: external,
       study: widget.corpus == null ? null : widget.hadith,
     ),
     style: hadithTitleStyle,

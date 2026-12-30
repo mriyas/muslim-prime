@@ -10,7 +10,13 @@ Float32List featuresFromChannel(Uint8List bytes) {
 // SeamlessM4T frontend. Signed 16 kHz PCM, 25 ms frames every 10 ms,
 // 512-point FFT, 80 Kaldi mel bins, sample variance normalization and stride 2.
 Float32List recitationFeatures(Int16List pcm) {
-  final frames = 1 + (pcm.length - 400) ~/ 160;
+  final features = melFrames(pcm, hop: 160);
+  return Float32List.sublistView(features, 0, features.length ~/ 160 * 160);
+}
+
+/// Mean and variance normalized log-mel frames, 80 values per frame.
+Float32List melFrames(Int16List pcm, {required int hop}) {
+  final frames = 1 + (pcm.length - 400) ~/ hop;
   if (frames < 4) throw const FormatException('Short recording');
   final window = List.generate(
     400,
@@ -37,7 +43,7 @@ Float32List recitationFeatures(Int16List pcm) {
       bands = Float64List(80);
   final data = Float32List(frames * 80);
   for (int f = 0; f < frames; f++) {
-    final base = f * 160;
+    final base = f * hop;
     double mean = 0;
     for (int i = 0; i < 400; i++) {
       mean += pcm[base + i];
@@ -87,5 +93,5 @@ Float32List recitationFeatures(Int16List pcm) {
       data[f * 80 + j] = (data[f * 80 + j] - mean) / sd;
     }
   }
-  return Float32List.sublistView(data, 0, frames ~/ 2 * 160);
+  return data;
 }

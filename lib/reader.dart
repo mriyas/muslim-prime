@@ -94,24 +94,25 @@ class PassageView extends StatelessWidget {
                 icon: const Icon(Icons.volume_up_outlined),
                 label: Text(strings.coachListen),
               ),
-              TextButton.icon(
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    if (await launchUrl(
-                      p.link(local),
-                      mode: LaunchMode.externalApplication,
-                    )) {
-                      return;
-                    }
-                  } catch (_) {}
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(p.link(local).toString())),
-                  );
-                },
-                icon: const Icon(Icons.open_in_new),
-                label: Text(p.quran ? 'Quran.com' : 'HadeethEnc.com'),
-              ),
+              if (p.quranLink case final uri?)
+                TextButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      if (await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      )) {
+                        return;
+                      }
+                    } catch (_) {}
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(uri.toString())),
+                    );
+                  },
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Quran.com'),
+                ),
             ],
           ),
           if (commentary.isNotEmpty) ...[

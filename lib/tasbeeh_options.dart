@@ -22,6 +22,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
       false;
 
   Future<void> choose() async {
+    stopVoice();
     final c = counter;
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -134,6 +135,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
   }
 
   Future<void> editGoal({bool daily = false, bool add = false}) async {
+    stopVoice();
     final c = counter;
     var goal = daily
         ? c.dailyGoal
@@ -335,6 +337,7 @@ extension _TasbeehOptions on _TasbeehScreenState {
   }
 
   Future<void> statistics() async {
+    stopVoice();
     final c = counter;
     final edit = await showModalBottomSheet<bool>(
       context: context,

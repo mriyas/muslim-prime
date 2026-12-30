@@ -2,7 +2,7 @@
 
 Inputs in .runtime/hadith: topics.html (www.assabile.com/hadith/topics) and
 {language}.zip from https://hadeethenc.com/en/browse/download/{language}/sqlite.
-The Assabile index supplies navigation links only. Review changes to publisher
+The Assabile index supplies search aliases and popular topic order. Review changes to publisher
 snapshots and translations before updating these checksums.
 """
 import datetime
@@ -61,7 +61,7 @@ def add_labels(topics):
     assert all(t['titles'].keys() == HASHES.keys() for t in topics.values())
 
 
-def add_links(topics):
+def add_search_aliases(topics):
     page = (SOURCE / 'topics.html').read_text('utf8')
     names = {t['titles']['en']: i for i, t in topics.items()}
     names['Belief in the Companions'] = 102
@@ -121,7 +121,7 @@ def main():
                     topic = topics[topic]['parent']
         db.close()
     add_labels(topics)
-    popular = add_links(topics)
+    popular = add_search_aliases(topics)
     for topic in topics.values():
         assert topic['ids']
         topic['ids'] = sorted(topic['ids'])

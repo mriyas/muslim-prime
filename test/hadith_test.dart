@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:muslim_prime/app_language.dart';
 import 'package:muslim_prime/arabic_font.dart';
+import 'package:muslim_prime/corpus.dart';
 import 'package:muslim_prime/hadith.dart';
 import 'package:muslim_prime/hadith_catalog.dart';
 import 'package:muslim_prime/l10n/generated/app_localizations.dart';
 import 'package:muslim_prime/main.dart';
+import 'package:muslim_prime/reader.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -97,12 +99,9 @@ void main() {
           for (final q in [prayer.title, 'Salah', 'الصَّلَاة']) {
             expect(catalog.searchTopics(q), contains(prayer), reason: q);
           }
-          expect(catalog.assabile(topic: prayer).path, '/hadith/topics/prayer');
           expect(
-            catalog.assabile().host,
-            language == AppLanguage.arabic
-                ? 'ar.assabile.com'
-                : 'www.assabile.com',
+            catalog.search('').map((r) => r.id),
+            unorderedEquals(catalog.reports.keys),
           );
           expect(catalog.search('Bukhari 1').map((r) => r.id), contains(4560));
           expect(
@@ -128,7 +127,6 @@ void main() {
           final r = catalog.reports[4560]!;
           expect(r.reading.language, language);
           expect(r.commentary.language, language);
-          expect(r.source.path, '/${language.code}/browse/hadith/4560');
           expect(catalog.search(r.reading.title), contains(r));
           expect(catalog.search('الأعمال بالنيات'), contains(r));
           final file = catalog.search('', prayer);
@@ -145,23 +143,41 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final opened = <Uri>[];
+        void expectNoLinks() {
+          expect(find.byIcon(Icons.open_in_new), findsNothing);
+          expect(find.textContaining('Assabile'), findsNothing);
+          expect(find.textContaining('https://'), findsNothing);
+        }
+
         await tester.pumpWidget(
           MaterialApp(
             locale: language.locale,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: Scaffold(
-              body: HadithBrowser(catalog: catalog, external: opened.add),
-            ),
+            home: Scaffold(body: HadithBrowser(catalog: catalog)),
           ),
         );
         await tester.pumpAndSettle();
         expect(find.text(strings.hadithDaily), findsOneWidget);
+        expectNoLinks();
+        await tester.tap(find.text(strings.hadithAll));
+        await tester.pumpAndSettle();
+        expect(find.text('3582'), findsOneWidget);
+        expectNoLinks();
         final search = find.byType(TextField);
+        // This report is present in the edition but has no category.
+        await tester.enterText(search, '65585');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('HadeethEnc #65585'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ArabicPassage), findsOneWidget);
+        expectNoLinks();
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
         await tester.enterText(search, 'unknown-no-such-topic');
         await tester.pumpAndSettle();
         expect(find.text(strings.growthNoMatches), findsOneWidget);
+        expectNoLinks();
         await tester.tap(find.byIcon(Icons.clear));
         await tester.pumpAndSettle();
         final prayer = catalog.topics[134]!;
@@ -178,8 +194,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining(strings.hadithSubtopics), findsOneWidget);
         expect(find.byType(ArabicPassage), findsOneWidget);
-        await tester.tap(find.text(strings.hadithMore));
-        expect(opened.single, catalog.assabile(topic: prayer));
+        expectNoLinks();
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
         expect(tester.widget<TextField>(search).controller!.text, prayer.title);
@@ -199,6 +214,9 @@ void main() {
         }
         expect(find.text(report.commentary.explanation), findsOneWidget);
         expect(find.textContaining(strings.hadithReferences), findsOneWidget);
+        expect(find.text('HadeethEnc.com'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'HadeethEnc.com'), findsNothing);
+        expectNoLinks();
         if (language == AppLanguage.hindi) {
           final fallback = catalog.reports.values.firstWhere(
             (r) =>
@@ -219,6 +237,40 @@ void main() {
       });
     });
   }
+
+  testWidgets(
+    'Study reader keeps hadith citations offline and Quran links available',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      for (final chapter in [0, 1]) {
+        final passage = Passage({
+          'id': 1,
+          's': chapter,
+          'a': 1,
+          'ar': 'نص',
+          'en': 'Text',
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: PassageView(passage, 0, (_, _) async {}, expanded: true),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (chapter == 0) {
+          expect(passage.quranLink, isNull);
+          expect(find.byIcon(Icons.open_in_new), findsNothing);
+          expect(find.textContaining('HadeethEnc.com'), findsOneWidget);
+        } else {
+          expect(passage.quranLink.toString(), 'https://quran.com/1/1');
+          expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+        }
+      }
+    },
+  );
 
   testWidgets('Today and the Hadith tab open the independent topic library', (
     tester,

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:line_icons/line_icons.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'app_language.dart';
 import 'corpus.dart';
@@ -23,11 +26,13 @@ class NamesLibrary extends StatefulWidget {
     required this.language,
     required this.readVerse,
     this.voice = 0,
+    this.createPlayer = AudioPlayer.new,
   });
 
   final AppLanguage language;
   final Future<Passage> Function(int) readVerse;
   final int voice;
+  final AudioPlayer Function() createPlayer;
 
   @override
   State<NamesLibrary> createState() => _NamesLibraryState();
@@ -36,19 +41,228 @@ class NamesLibrary extends StatefulWidget {
 class _NamesLibraryState extends State<NamesLibrary> {
   final catalog = loadNames();
   final search = TextEditingController();
-  final scroll = ScrollController();
+  final scroll = ItemScrollController();
+  final positions = ItemPositionsListener.create();
+  late final AppLifecycleListener lifecycle;
+  AudioPlayer? player;
+  StreamSubscription<int?>? tracking;
+  StreamSubscription<PlayerState>? playback;
+  StreamSubscription<PlayerException>? errors;
+  int index = 0;
+  bool loading = false;
+  bool paused = false;
   String query = '';
 
   @override
+  void initState() {
+    super.initState();
+    lifecycle = AppLifecycleListener(onInactive: pause);
+  }
+
+  @override
   void dispose() {
-    scroll.dispose();
+    lifecycle.dispose();
+    release();
     search.dispose();
     super.dispose();
   }
 
+  void release() {
+    tracking?.cancel();
+    playback?.cancel();
+    errors?.cancel();
+    player?.dispose();
+    player = null;
+  }
+
+  void stop() => setState(release);
+
+  void unavailable(AudioPlayer source) {
+    if (!mounted || player != source) return;
+    stop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(widget.language.strings.mainVoiceUnavailable)),
+    );
+  }
+
+  // The header is item zero. Wait for any change to the filter or controls
+  // to take effect before checking which name cards are fully visible.
+  void follow() {
+    final target = index + 1;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          player == null ||
+          query.isNotEmpty ||
+          index + 1 != target ||
+          !scroll.isAttached) {
+        return;
+      }
+      final visible = positions.itemPositions.value.any(
+        (item) =>
+            item.index == target &&
+            item.itemLeadingEdge >= 0 &&
+            item.itemTrailingEdge <= 1,
+      );
+      if (!visible) {
+        scroll.scrollTo(
+          index: target,
+          alignment: .2,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void showAll() {
+    FocusScope.of(context).unfocus();
+    search.clear();
+    query = '';
+    follow();
+  }
+
+  Future<void> playAll(List<DivineName> names) async {
+    if (player != null) return;
+    final next = widget.createPlayer();
+    setState(() {
+      player = next;
+      index = 0;
+      paused = false;
+      loading = true;
+      showAll();
+    });
+    try {
+      errors = next.errorStream.listen((_) => unavailable(next));
+      tracking = next.currentIndexStream.listen((i) {
+        if (player != next || i == null || i == index) return;
+        setState(() => index = i);
+        follow();
+      });
+      playback = next.playerStateStream.listen((state) {
+        if (player != next || loading) return;
+        if (state.processingState == ProcessingState.completed) {
+          stop();
+        } else {
+          final isPaused = !state.playing;
+          if (paused != isPaused) setState(() => paused = isPaused);
+        }
+      });
+      await next.setAudioSources([
+        for (final name in names) AudioSource.asset(name.audio),
+      ]);
+      if (player != next) return;
+      setState(() => loading = false);
+      // play() also finishes on pause. Only a completed playlist should reset.
+      if (!paused) await next.play();
+    } catch (_) {
+      unavailable(next);
+    }
+  }
+
+  void pause() {
+    if (player != null && !paused) togglePlayback();
+  }
+
+  Future<void> togglePlayback() async {
+    final current = player;
+    if (current == null) return;
+    setState(() {
+      paused = !paused;
+      if (!paused) showAll();
+    });
+    if (loading) return;
+    try {
+      if (paused) {
+        await current.pause();
+      } else {
+        await current.play();
+      }
+    } catch (_) {
+      unavailable(current);
+    }
+  }
+
   void filter(String value) {
-    if (scroll.hasClients) scroll.jumpTo(0);
+    pause();
+    if (scroll.isAttached) scroll.jumpTo(index: 0);
     setState(() => query = value);
+  }
+
+  Widget controls(List<DivineName> all) {
+    final strings = widget.language.strings;
+    final name = all[index];
+    return Material(
+      color: pine,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.latin,
+                        textDirection: TextDirection.ltr,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${name.number} / ${all.length}',
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(color: gold),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    heightFactor: 1,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: gold,
+                        foregroundColor: pine,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: togglePlayback,
+                      icon: Icon(
+                        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                      ),
+                      label: Text(
+                        paused ? strings.namesResume : strings.quranPause,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: stop,
+                  tooltip: strings.stopAudio,
+                  color: Colors.white,
+                  icon: const Icon(Icons.stop_circle_outlined),
+                ),
+              ],
+            ),
+          ),
+          LinearProgressIndicator(
+            value: loading ? null : name.number / all.length,
+            backgroundColor: Colors.white24,
+            color: gold,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -67,119 +281,175 @@ class _NamesLibraryState extends State<NamesLibrary> {
         final names = query.isEmpty
             ? all
             : all.where((n) => n.matches(query)).toList();
-        return ListView(
-          controller: scroll,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        return Column(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: PatternBanner(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'أَسْمَاءُ اللَّهِ الْحُسْنَىٰ',
-                        textDirection: TextDirection.rtl,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'NotoNaskh',
-                          color: gold,
-                          fontSize: 32,
-                          height: 1.65,
-                        ),
-                      ),
-                      if (_supportsStickers) ...[
-                        const SizedBox(height: 8),
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: pine,
+            Expanded(
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                ),
+                child: ScrollablePositionedList.builder(
+                  itemScrollController: scroll,
+                  itemPositionsListener: positions,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  itemCount: names.length + 1,
+                  itemBuilder: (context, i) {
+                    if (i == 0) return header(all, names.isEmpty);
+                    final name = names[i - 1];
+                    return _NameTile(
+                      name,
+                      widget.language,
+                      () {
+                        pause();
+                        FocusScope.of(context).unfocus();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                _NameDetail(all, name.number - 1, widget),
                           ),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => Scaffold(
-                                  appBar: AppBar(
-                                    title: Text(
-                                      strings.namesStickers,
-                                      style: titleStyle,
-                                    ),
-                                  ),
-                                  body: SafeArea(
-                                    child: Center(
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 620,
-                                        ),
-                                        child: const StickerLibrary(
-                                          namesOnly: true,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                          icon: const Icon(LineIcons.whatSApp),
-                          label: Text(strings.namesStickers),
-                        ),
-                      ],
-                    ],
-                  ),
+                        );
+                      },
+                      active: player != null && name == all[index],
+                      paused: paused,
+                    );
+                  },
                 ),
               ),
             ),
-            gap,
-            TextField(
-              controller: search,
-              onChanged: filter,
-              decoration: InputDecoration(
-                fillColor: Colors.white,
-                hintText: strings.namesSearch,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .deleteButtonTooltip,
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          search.clear();
-                          filter('');
-                        },
-                      ),
+            if (player != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                child: controls(all),
               ),
-            ),
-            gap,
-            if (names.isEmpty) Center(child: Text(strings.growthNoMatches)),
-            for (final name in names)
-              _NameTile(name, widget.language, () {
-                FocusScope.of(context).unfocus();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => _NameDetail(all, name.number - 1, widget),
-                  ),
-                );
-              }),
           ],
         );
       },
     );
   }
+
+  Widget header(List<DivineName> all, bool empty) {
+    final strings = widget.language.strings;
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: PatternBanner(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'أَسْمَاءُ اللَّهِ الْحُسْنَىٰ',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'NotoNaskh',
+                      color: gold,
+                      fontSize: 32,
+                      height: 1.65,
+                    ),
+                  ),
+                  if (player == null) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: gold,
+                        foregroundColor: pine,
+                      ),
+                      onPressed: () => playAll(all),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: Text(strings.namesPlayAll),
+                    ),
+                  ],
+                  if (_supportsStickers) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: pine,
+                      ),
+                      onPressed: () {
+                        pause();
+                        FocusScope.of(context).unfocus();
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(
+                                title: Text(
+                                  strings.namesStickers,
+                                  style: titleStyle,
+                                ),
+                              ),
+                              body: SafeArea(
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 620,
+                                    ),
+                                    child: const StickerLibrary(
+                                      namesOnly: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(LineIcons.whatSApp),
+                      label: Text(strings.namesStickers),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        gap,
+        TextField(
+          controller: search,
+          onTap: pause,
+          onChanged: filter,
+          decoration: InputDecoration(
+            fillColor: Colors.white,
+            hintText: strings.namesSearch,
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: query.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .deleteButtonTooltip,
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      search.clear();
+                      filter('');
+                    },
+                  ),
+          ),
+        ),
+        gap,
+        if (empty) Center(child: Text(strings.growthNoMatches)),
+      ],
+    );
+  }
 }
 
 class _NameTile extends StatelessWidget {
-  const _NameTile(this.name, this.language, this.open);
+  const _NameTile(
+    this.name,
+    this.language,
+    this.open, {
+    required this.active,
+    required this.paused,
+  });
   final DivineName name;
   final AppLanguage language;
   final VoidCallback open;
+  final bool active, paused;
 
   @override
   Widget build(BuildContext context) {
@@ -210,60 +480,76 @@ class _NameTile extends StatelessWidget {
         height: 1.65,
       ),
     );
-    return Card(
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        onTap: open,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          child: Row(
-            children: [
-              Seal(
-                child: Text(
-                  '${name.number}',
-                  style: const TextStyle(
-                    color: pine,
-                    fontWeight: FontWeight.bold,
+    return Semantics(
+      selected: active,
+      child: Card(
+        elevation: 0,
+        color: active ? const Color(0xfffff1cf) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: active
+              ? const BorderSide(color: Color(0xffce962e), width: 2)
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        margin: const EdgeInsets.only(bottom: 10),
+        child: InkWell(
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            child: Row(
+              children: [
+                Seal(
+                  child: Text(
+                    '${name.number}',
+                    style: const TextStyle(
+                      color: pine,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth <
-                            MediaQuery.textScalerOf(context).scale(215) ||
-                        name.arabic.contains(' ')) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [arabic, label],
-                      );
-                    }
-                    return Row(
-                      children: [
-                        Expanded(flex: 3, child: label),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          flex: 2,
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: arabic,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth <
+                              MediaQuery.textScalerOf(context).scale(215) ||
+                          name.arabic.contains(' ')) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [arabic, label],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(flex: 3, child: label),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            flex: 2,
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: arabic,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right, color: muted, size: 19),
-            ],
+                const SizedBox(width: 8),
+                if (active)
+                  Icon(
+                    paused ? Icons.pause_rounded : Icons.graphic_eq_rounded,
+                    color: pine,
+                    size: 19,
+                  )
+                else
+                  const Icon(Icons.chevron_right, color: muted, size: 19),
+              ],
+            ),
           ),
         ),
       ),

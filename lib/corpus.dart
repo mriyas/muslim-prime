@@ -32,11 +32,8 @@ class Passage {
   String text(int l) => value(codes[l]);
   String note(int l) => value('t${codes[l]}');
   String source(int l) => value('src${codes[l]}');
-  Uri link(int l) => Uri.parse(
-    quran
-        ? 'https://quran.com/$chapter/$number'
-        : 'https://hadeethenc.com/${codes[l]}/browse/hadith/$number',
-  );
+  Uri? get quranLink =>
+      quran ? Uri.https('quran.com', '/$chapter/$number') : null;
 }
 
 const chapters =

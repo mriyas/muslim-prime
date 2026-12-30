@@ -144,10 +144,6 @@ class HadithReport {
   final HadithText original, reading, commentary;
   late final String keywords;
   String get arabic => reading.arabic ?? original.text;
-  Uri get source => Uri.https(
-    'hadeethenc.com',
-    '/${reading.language.code}/browse/hadith/$id',
-  );
 }
 
 // Only match hadith numbers in parentheses on lines naming the collection.
@@ -245,20 +241,6 @@ class HadithCatalog {
                     tokens.every(r.keywords.contains))))
           r,
     ];
-  }
-
-  Uri assabile({HadithTopic? topic, String query = ''}) {
-    final host = language == AppLanguage.arabic ? 'ar' : 'www';
-    final slug = topic?.slug;
-    return Uri.https(
-      '$host.assabile.com',
-      query.isNotEmpty
-          ? '/hadith/search'
-          : slug == null
-          ? '/hadith'
-          : '/hadith/topics/$slug',
-      query.isNotEmpty ? {'q': query} : null,
-    );
   }
 
   static Future<HadithCatalog> load(AppLanguage language) async {

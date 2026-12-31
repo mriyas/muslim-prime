@@ -35,6 +35,7 @@ class TasbeehAudio {
   // during startup, so the detector cannot stick permanently open or shut.
   final _recent = <double>[];
   double _gate = 105;
+  double get speechGate => _gate;
   bool _newRun = true;
   double level = 0;
 
@@ -75,6 +76,7 @@ class TasbeehAudio {
   Iterable<TasbeehClip> add(
     Uint8List frame, {
     required bool long,
+    bool allowPauses = false,
     void Function(Int16List samples, double rms)? onFrame,
   }) sync* {
     final data = ByteData.sublistView(frame);
@@ -103,7 +105,15 @@ class TasbeehAudio {
       _levels[_frames++] = speech ? rms : 0;
       if (speech) _lastVoice = _frames;
       final quiet = _frames - _lastVoice;
-      final live = quiet < (long ? 30 : 14);
+      // A breath between clauses should not submit the opening to a second
+      // recognizer while the live matcher is still following the phrase.
+      final live =
+          quiet <
+          (allowPauses
+              ? 60
+              : long
+              ? 30
+              : 14);
       if (live && _frames < (long ? 640 : 180)) continue;
       final clip = _cut(live: live, long: long);
       if (clip != null) yield clip;

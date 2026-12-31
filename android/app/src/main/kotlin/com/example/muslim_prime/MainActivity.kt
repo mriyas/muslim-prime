@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.NoiseSuppressor
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -459,7 +460,14 @@ class MainActivity : FlutterActivity() {
         var lastVoice = 0
         var previousSample = 0
         var filtered = 0.0
+        // Keep this optional effect scoped to the Tasbeeh microphone.
+        // Some devices expose the effect but reject it for this source.
+        val suppressor = if (emit != null) runCatching {
+            if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(mic.audioSessionId)
+            else null
+        }.getOrNull() else null
         try {
+            if (suppressor != null) runCatching { suppressor.setEnabled(true) }
             mic.startRecording()
             if (emit != null && mic.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
                 error("Microphone unavailable")
@@ -517,7 +525,10 @@ class MainActivity : FlutterActivity() {
                 if (lastVoice == 0 && count > 128000) break
             }
             mic.stop()
-        } finally { mic.release() }
+        } finally {
+            runCatching { suppressor?.release() }
+            mic.release()
+        }
         if (emit != null || continuous || (repeat && lastVoice==0)) return ShortArray(0)
         if (lastVoice == 0 || count < 5000) error("No speech")
         return pcm.copyOf(count)

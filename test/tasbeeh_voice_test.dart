@@ -126,6 +126,64 @@ void main() {
     expect(say('سبحان الله سبحان الله', max: clip.maxMatches), 1);
   });
 
+  test('selected longer phrases tolerate omissions and consonant changes', () {
+    for (final entry in {
+      Dhikr.istighfar: 'استغفر الله',
+      Dhikr.salawat: 'اللهم صلي على محمد',
+      Dhikr.praise: 'سبهان الله وبهمده',
+      Dhikr.tahlil: 'لا اله الا الاه',
+      Dhikr.oneness: 'لا اله الا الله وحده لا شريك له',
+      Dhikr.hawqala: 'لا هول ولا كوة الا بالله',
+      Dhikr.beloved: 'سبهان الله وبحمده سبحان الله الازيم',
+      Dhikr.four: 'سبحان الله الحمد لله ولا اله الا الله',
+      Dhikr.repentance: 'رب اغفر لي وتب علي',
+      Dhikr.yunus: 'لا اله الا انت سبحانك',
+      Dhikr.trust: 'حسبي الله لا اله الا هو عليه',
+      Dhikr.creation: 'عدد خلقه ورضا نفسه وزنة عرشه',
+      Dhikr.pardon: 'اللهم انك عفو',
+    }.entries) {
+      counter.selected = entry.key.name;
+      expect(say(entry.value), 1, reason: entry.key.name);
+      expect(matcher.pending, 0);
+    }
+  });
+
+  test('partial matches cannot count a tail twice or credit another dhikr', () {
+    counter.selected = Dhikr.istighfar.name;
+    expect(say('استغفر الله استغفر الله'), 2);
+    expect(say('واتوب اليه'), 0);
+    expect(say('استغفر الله واتوب اليه'), 1);
+    counter.selected = Dhikr.praise.name;
+    expect(say('سبحان الله'), 0);
+    expect(say('وبحمده'), 1);
+    counter.selected = Dhikr.beloved.name;
+    expect(say(Dhikr.praise.arabic), 0);
+    expect(say('كيف الحال اليوم', continuation: false), 0);
+    counter.selected = Dhikr.oneness.name;
+    expect(say(Dhikr.tahlil.arabic), 0);
+    expect(say('الله', continuation: false), 0);
+  });
+
+  test('imperfect fragments carry across a breath, but not a long gap', () {
+    counter.selected = Dhikr.salawat.name;
+    expect(say('اللهم صلي'), 0);
+    expect(say('على محمد'), 1);
+    expect(say('اللهم صلي'), 0);
+    expect(say('على محمد', continuation: false), 0);
+    expect(counter.count, 1);
+    counter.selected = Dhikr.trust.name;
+    expect(say('هسبي الله لا'), 0);
+    expect(say('اله الا هو'), 1);
+    expect(matcher.pending, 0);
+  });
+
+  test('a repeated word at a clause boundary cannot start another count', () {
+    counter.selected = Dhikr.oneness.name;
+    expect(say('لا اله الا الله وحده لا شريك له'), 1);
+    expect(say('له الملك وله الحمد وهو على كل شيء قدير'), 0);
+    expect(say(Dhikr.oneness.arabic), 1);
+  });
+
   test('steady room noise is ignored without losing the start of speech', () {
     final audio = TasbeehAudio();
     final room = (Int16List(
@@ -294,6 +352,188 @@ void main() {
 
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  for (final (phrase, file, expected) in [
+    for (final d in Dhikr.values.skip(3)) (d, 'variant', 1),
+    (Dhikr.istighfar, 'short', 1),
+    (Dhikr.hawqala, 'pause', 1),
+    (Dhikr.tahlil, 'accent', 1),
+    (Dhikr.oneness, 'connected', 2),
+    (Dhikr.pardon, 'skip', 1),
+    (Dhikr.tahlil, 'three', 3),
+    (Dhikr.takbir, 'three', 3),
+  ]) {
+    test(
+      'live ${phrase.name} $file counts before Stop with no transcript',
+      () async {
+        counter.selected = phrase.name;
+        final bytes = File('test/fixtures/tasbeeh/${phrase.name}-$file.pcm')
+            .readAsBytesSync();
+        final input = StreamController<Uint8List>(sync: true);
+        final done = Completer<void>();
+        final updates = <int>[];
+        int clock = 0;
+        final voice = TasbeehVoice(
+          counter,
+          audioSource: input.stream,
+          onCounts: (_) => updates.add(clock),
+          onLevel: (_) {},
+          onStatus: (s) => expect(s, isNot(VoiceStatus.decoding)),
+          onFailure: (failure) => done.completeError(failure),
+          onFinished: done.complete,
+        );
+        addTearDown(voice.stop);
+        await voice.start(() async => 'unused');
+        final padded = Uint8List(bytes.length + 32000)..setAll(0, bytes);
+        for (int i = 0; i < padded.length; i += 1600) {
+          clock += 50;
+          input.add(
+            Uint8List.sublistView(padded, i, math.min(padded.length, i + 1600)),
+          );
+        }
+        expect(updates, hasLength(expected));
+        expect(
+          updates.last,
+          inInclusiveRange(
+            bytes.length ~/ 32 - 850,
+            bytes.length ~/ 32 + (file == 'short' ? 800 : 500),
+          ),
+        );
+        await input.close();
+        await done.future;
+        expect(counter.count, expected);
+        expect(counter.dailyProgress, expected);
+        expect(voice.pending, 0);
+      },
+    );
+  }
+
+  test('a breath between clauses does not submit a partial transcript', () {
+    final audio = TasbeehAudio();
+    final utterance = BytesBuilder()
+      ..add(Uint8List(16000))
+      ..add(continuousInput(3))
+      ..add(Uint8List(32000))
+      ..add(continuousInput(3));
+    expect(
+      audio.add(utterance.takeBytes(), long: true, allowPauses: true),
+      isEmpty,
+    );
+    final clip = audio.finish(long: true)!;
+    expect(clip.end - clip.start, 3400);
+    expect(audio.finish(long: true), isNull);
+  });
+
+  test('connected Takbir keeps the next onset in a noisy window', () async {
+    final spotter = (await TasbeehRecognizer.phrases())!;
+    final speech = Int16List.sublistView(
+      File('test/fixtures/tasbeeh/takbir-three.pcm').readAsBytesSync(),
+    );
+    final samples = Int16List(speech.length + 24000)..setAll(8000, speech);
+    final random = math.Random(413);
+    for (int i = 0; i < samples.length; i++) {
+      samples[i] = (samples[i] + 1384 * (random.nextDouble() - .5))
+          .round()
+          .clamp(-32768, 32767);
+    }
+    final hits = <int>[];
+    int elapsed = 0;
+    TasbeehAudio()
+        .add(
+          samples.buffer.asUint8List(),
+          long: false,
+          onFrame: (pcm, rms) {
+            elapsed += 25;
+            if (spotter.observe(pcm, rms, Dhikr.takbir.name) != null) {
+              hits.add(elapsed);
+            }
+          },
+        )
+        .toList();
+    expect(hits, hasLength(3));
+    for (int i = 1; i < hits.length; i++) {
+      expect(hits[i] - hits[i - 1], inInclusiveRange(600, 1300));
+    }
+  });
+
+  Future<List<int>> quietHits(Dhikr word, String file) async {
+    final spotter = (await TasbeehRecognizer.phrases())!;
+    final speech = Int16List.sublistView(
+      File('test/fixtures/tasbeeh/${word.name}-$file.pcm').readAsBytesSync(),
+    );
+    final samples = Int16List(speech.length + 24000)..setAll(8000, speech);
+    final random = math.Random(413);
+    for (int i = 0; i < samples.length; i++) {
+      samples[i] = (samples[i] * .16 + 1384 * (random.nextDouble() - .5))
+          .round();
+    }
+    final hits = <int>[];
+    int elapsed = 0;
+    TasbeehAudio()
+        .add(
+          samples.buffer.asUint8List(),
+          long: true,
+          onFrame: (pcm, rms) {
+            elapsed += 25;
+            if (spotter.observe(pcm, rms, word.name, gate: 780) != null) {
+              hits.add(elapsed);
+            }
+          },
+        )
+        .toList();
+    return hits;
+  }
+
+  test('a quiet Hawqala with a breath is never counted twice', () async {
+    expect(await quietHits(Dhikr.hawqala, 'pause'), hasLength(1));
+  });
+
+  test(
+    'quiet connected Oneness survives noise without counting the room',
+    () async {
+      final hits = await quietHits(Dhikr.oneness, 'connected');
+      expect(hits, hasLength(2));
+      expect(hits.first, inInclusiveRange(5200, 6900));
+      expect(hits.last, inInclusiveRange(10900, 12400));
+    },
+  );
+
+  test('shared openings do not finish a different selected phrase', () async {
+    for (final (word, file) in [
+      (Dhikr.praise, 'subhan-variant'),
+      (Dhikr.beloved, 'praise-variant'),
+      (Dhikr.oneness, 'tahlil-variant'),
+      (Dhikr.creation, 'praise-variant'),
+      (Dhikr.pardon, 'salawat-variant'),
+    ]) {
+      final spotter = (await TasbeehRecognizer.phrases())!;
+      final raw = File('test/fixtures/tasbeeh/$file.pcm').readAsBytesSync();
+      final bytes = Uint8List(raw.length + 48000)..setAll(16000, raw);
+      int clock = 0;
+      for (final clip in TasbeehAudio().add(
+        bytes,
+        long: true,
+        onFrame: (pcm, rms) {
+          clock += 25;
+          expect(
+            spotter.observe(pcm, rms, word.name),
+            isNull,
+            reason: word.name,
+          );
+        },
+      )) {
+        expect(
+          spotter.confirmsEnd(
+            word.name,
+            clock - clip.end,
+            clip.end - clip.start,
+          ),
+          isFalse,
+          reason: word.name,
+        );
+      }
+    }
+  });
 
   test('a partial Subhan alone does not complete a recitation', () async {
     final raw = File('test/fixtures/tasbeeh/subhan-incomplete.pcm')

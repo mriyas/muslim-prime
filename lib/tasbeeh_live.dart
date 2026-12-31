@@ -94,8 +94,9 @@ class TasbeehSpotter {
   ({String word, int center})? observe(
     Int16List frame,
     double rms,
-    String? word,
-  ) {
+    String? word, {
+    double gate = 0,
+  }) {
     final slot = _clock % _capacity;
     final mel = melFrames(frame, hop: 400, normalize: false);
     for (int b = 0; b < 16; b++) {
@@ -121,7 +122,8 @@ class TasbeehSpotter {
       low = math.min(e, low);
       // A final syllable followed by silence must not trigger a second
       // match as the sliding window grows over the quiet tail.
-      if (n == 6 && high < 120) break;
+      if (n == 6 && high < math.max(120, gate)) break;
+      if (high < gate * 1.5) continue;
       if (n < 18 || n.isOdd || high < 160 || high < low * 2) continue;
       _features(n);
       model._score(_input, _hidden, _scores);
@@ -167,7 +169,7 @@ class TasbeehSpotter {
       }
     }
     final name = TasbeehLiveModel.words[index];
-    final threshold = continuing
+    final threshold = continuing && gate < 300
         ? 2.1
         : target < 0 || name == 'takbir'
         ? 4.9
@@ -193,6 +195,12 @@ class TasbeehSpotter {
     _older = _previous;
     _previous = best < threshold - 1.2 ? 0 : best;
     if (!hit) return null;
+    // In a noisy room a nearby burst can resemble the final vowel.
+    // Verify a rapid repeat against the last accepted pronunciation.
+    if (continuing && gate >= 300 && _clock - _lastHit < 40) {
+      _features(length);
+      if (_similarity() < .46) return null;
+    }
     if (!continuing || best >= 5) {
       _features(length);
       _reference = Float32List.fromList(_input);
